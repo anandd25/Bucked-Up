@@ -6,9 +6,12 @@ import ImportStatement from "./components/ImportStatement.jsx";
 import TransactionTable from "./components/TransactionTable.jsx";
 import Copilot from "./components/Copilot.jsx";
 import Subscriptions from "./components/Subscriptions.jsx";
+import Budgets from "./components/Budgets.jsx";
+import Alerts from "./components/Alerts.jsx";
+import { buildAlerts } from "./lib/alerts.js";
 import { emptyProfile, seedBudgets, seedSubscriptions, seedTransactions } from "./data/mock.js";
 
-const KEY = "upi-copilot-state-v1";
+const KEY = "upi-copilot-state-v2";
 
 function load() {
   try {
@@ -20,11 +23,12 @@ function load() {
 
 const NAV = [
   { id: "summary", label: "Transactions Summary", icon: "▦" },
+  { id: "alerts", label: "Alerts", icon: "🔔" },
   { id: "import", label: "Import Statement", icon: "⇪" },
   { id: "table", label: "Transaction Table", icon: "☰" },
-  { id: "copilot", label: "AI Copilot", icon: "✦" },
+  { id: "budgets", label: "Budgets", icon: "◔" },
   { id: "subs", label: "Subscriptions & Bills", icon: "⏰" },
-  { id: "profile", label: "Profile & Budgets", icon: "☺" },
+  { id: "profile", label: "Profile", icon: "☺" },
 ];
 
 export default function App() {
@@ -35,11 +39,16 @@ export default function App() {
   const [subs, setSubs] = useState(saved?.subs ?? seedSubscriptions);
   const [budgets, setBudgets] = useState(saved?.budgets ?? seedBudgets);
   const [imports, setImports] = useState(saved?.imports ?? []);
+  // Learned categorisation: user corrections become rules the agents apply to future data.
+  const [rules, setRules] = useState(saved?.rules ?? []);
+  const [corrections, setCorrections] = useState(saved?.corrections ?? []);
+  const [dismissed, setDismissed] = useState(saved?.dismissed ?? []);
   const [page, setPage] = useState("summary");
+  const [copilotOpen, setCopilotOpen] = useState(true);
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify({ session, profile, txns, subs, budgets, imports }));
-  }, [session, profile, txns, subs, budgets, imports]);
+    localStorage.setItem(KEY, JSON.stringify({ session, profile, txns, subs, budgets, imports, rules, corrections, dismissed }));
+  }, [session, profile, txns, subs, budgets, imports, rules, corrections, dismissed]);
 
   if (!session)
     return (
@@ -51,15 +60,27 @@ export default function App() {
       />
     );
 
-  const logout = () => {
-    setSession(null);
-    setPage("summary");
+  /** Record a user category change: update rows, store the correction, and learn a merchant rule. */
+  const learnCategory = ({ ids, merchant, from, to }) => {
+    setTxns((all) =>
+      all.map((t) => (ids.includes(t.id) ? { ...t, category: to, categorySource: "user", status: t.status === "needs_review" ? "ok" : t.status } : t))
+    );
+    const pattern = merchant.toLowerCase();
+    setRules((r) => [...r.filter((x) => x.pattern !== pattern), { pattern, category: to, updatedAt: new Date().toISOString() }]);
+    setCorrections((c) => [{ id: `c${Date.now()}`, merchant, from, to, count: ids.length, at: new Date().toISOString() }, ...c]);
   };
 
-  const ctx = { profile, setProfile, txns, setTxns, subs, setSubs, budgets, setBudgets, imports, setImports, setPage };
+  const alertList = buildAlerts({ txns, budgets, subs, profile });
+  const openAlerts = alertList.filter((a) => !dismissed.includes(a.id));
+
+  const ctx = {
+    alertList, dismissed, setDismissed,
+    profile, setProfile, txns, setTxns, subs, setSubs, budgets, setBudgets,
+    imports, setImports, rules, setRules, corrections, setCorrections, learnCategory, setPage,
+  };
 
   return (
-    <div className="shell">
+    <div className={copilotOpen ? "shell with-panel" : "shell"}>
       <aside className="sidebar">
         <div className="brand">₹ Spend Copilot</div>
         <nav>
@@ -67,26 +88,41 @@ export default function App() {
             <button key={n.id} className={page === n.id ? "nav active" : "nav"} onClick={() => setPage(n.id)}>
               <span className="icon">{n.icon}</span>
               {n.label}
+              {n.id === "alerts" && openAlerts.length > 0 && (
+                <span className={openAlerts.some((a) => a.severity === "high") ? "badge hot" : "badge"}>{openAlerts.length}</span>
+              )}
             </button>
           ))}
         </nav>
         <div className="sidebar-foot">
           <div className="muted small">{session.email}</div>
-          <button className="btn ghost" onClick={logout}>Log out</button>
+          <button className="btn ghost" onClick={() => { setSession(null); setPage("summary"); }}>Log out</button>
         </div>
       </aside>
       <main className="main">
         <header className="topbar">
           <h1>{NAV.find((n) => n.id === page).label}</h1>
-          <span className="muted">Hello, {profile.name || "there"}</span>
+          <div className="row">
+            <span className="muted">Hello, {profile.name || "there"}</span>
+            <button className="btn ghost" onClick={() => setCopilotOpen((o) => !o)}>
+              ✦ {copilotOpen ? "Hide" : "Show"} Copilot
+            </button>
+          </div>
         </header>
         {page === "summary" && <Summary {...ctx} />}
+        {page === "alerts" && <Alerts {...ctx} />}
         {page === "import" && <ImportStatement {...ctx} />}
         {page === "table" && <TransactionTable {...ctx} />}
-        {page === "copilot" && <Copilot {...ctx} />}
+        {page === "budgets" && <Budgets {...ctx} />}
         {page === "subs" && <Subscriptions {...ctx} />}
         {page === "profile" && <Profile {...ctx} />}
       </main>
+      {copilotOpen && (
+        <aside className="copilot-panel">
+          <div className="panel-head"><b>✦ AI Copilot</b><span className="muted small">Asks before changing anything</span></div>
+          <Copilot {...ctx} />
+        </aside>
+      )}
     </div>
   );
 }

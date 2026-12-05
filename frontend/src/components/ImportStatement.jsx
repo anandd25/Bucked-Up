@@ -3,7 +3,7 @@ import { CATEGORIES, inr, markDuplicates, parseStatement, detectRecurring, findU
 
 const STEPS = ["Observe", "Analyse", "Plan", "Execute", "Verify", "Update"];
 
-export default function ImportStatement({ txns, setTxns, imports, setImports, setPage }) {
+export default function ImportStatement({ txns, setTxns, imports, setImports, setPage, rules, setRules, setCorrections }) {
   const ref = useRef(null);
   const [draft, setDraft] = useState(null); // { fileName, rows, errors, insights, step }
   const [msg, setMsg] = useState("");
@@ -20,7 +20,7 @@ export default function ImportStatement({ txns, setTxns, imports, setImports, se
       return;
     }
     const text = await file.text();
-    const { rows, errors } = parseStatement(text, file.name); // Observe
+    const { rows, errors } = parseStatement(text, file.name, rules); // Observe
     const checked = markDuplicates(rows, txns); // Analyse
     const insights = {
       total: checked.length,
@@ -41,7 +41,24 @@ export default function ImportStatement({ txns, setTxns, imports, setImports, se
 
   const commit = () => {
     const toAdd = draft.rows.filter((r) => r.status !== "duplicate"); // Execute
-    setTxns((t) => [...toAdd, ...t]);
+    // Categories the user changed during review are saved as corrections the AI learns from.
+    const changed = toAdd.filter((r) => r.category !== r.autoCategory);
+    const merchants = [...new Set(changed.map((r) => r.merchant))];
+    if (merchants.length) {
+      const now = new Date().toISOString();
+      setRules((rs) => [
+        ...rs.filter((x) => !merchants.some((m) => m.toLowerCase() === x.pattern)),
+        ...merchants.map((m) => ({ pattern: m.toLowerCase(), category: changed.find((r) => r.merchant === m).category, updatedAt: now })),
+      ]);
+      setCorrections((cs) => [
+        ...merchants.map((m) => {
+          const rows = changed.filter((r) => r.merchant === m);
+          return { id: `c${Date.now()}${m}`, merchant: m, from: rows[0].autoCategory, to: rows[0].category, count: rows.length, at: now };
+        }),
+        ...cs,
+      ]);
+    }
+    setTxns((t) => [...toAdd.map((r) => (r.category !== r.autoCategory ? { ...r, categorySource: "user" } : r)), ...t]);
     setImports((i) => [
       { id: `imp${Date.now()}`, fileName: draft.fileName, at: new Date().toISOString(), added: toAdd.length, skipped: draft.rows.length - toAdd.length },
       ...i,

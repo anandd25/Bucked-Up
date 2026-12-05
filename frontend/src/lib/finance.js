@@ -9,13 +9,16 @@ const RULES = {
   Travel: ["uber", "ola", "irctc", "redbus", "indigo", "metro", "fuel", "petrol", "makemytrip"],
   Shopping: ["amazon", "flipkart", "myntra", "croma", "ajio", "meesho"],
   Entertainment: ["netflix", "spotify", "bookmyshow", "hotstar", "prime video", "youtube"],
-  Bills: ["electricity", "bescom", "recharge", "jio", "airtel", "gas", "broadband", "insurance", "rent"],
+  Bills: ["electricity", "bescom", "recharge", "jio", "airtel", "gas", "lpg", "cylinder", "indane", "water", "broadband", "insurance", "rent"],
   Health: ["pharmacy", "apollo", "hospital", "clinic", "medplus"],
   Income: ["salary", "interest", "refund", "cashback"],
 };
 
-export function categorize(text) {
+/** rules = learned user corrections: [{ pattern, category }]. They win over built-in keywords. */
+export function categorize(text, rules = []) {
   const t = (text || "").toLowerCase();
+  const learned = rules.find((r) => t.includes(r.pattern));
+  if (learned) return learned.category;
   for (const [cat, words] of Object.entries(RULES)) {
     if (words.some((w) => t.includes(w))) return cat;
   }
@@ -54,7 +57,7 @@ function parseDate(v) {
 }
 
 /** Parse CSV text into normalised transactions, flagging missing data. */
-export function parseStatement(text, fileName = "statement.csv") {
+export function parseStatement(text, fileName = "statement.csv", rules = []) {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return { rows: [], errors: ["File has no data rows."] };
   const head = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
@@ -95,7 +98,8 @@ export function parseStatement(text, fileName = "statement.csv") {
     const desc = c[iDesc] || "";
     if (!desc) flags.push("missing_merchant");
     const merchant = desc.replace(/^UPI[/-]/i, "").split("/")[0].trim() || "Unknown";
-    const category = categorize(desc);
+    const raw = categorize(desc, rules);
+    const category = type === "credit" && raw === "Other" ? "Income" : raw;
     return {
       id: `imp-${Date.now()}-${n}`,
       date: date || new Date().toISOString().slice(0, 10),
@@ -103,7 +107,8 @@ export function parseStatement(text, fileName = "statement.csv") {
       description: desc,
       amount,
       type,
-      category: type === "credit" && category === "Other" ? "Income" : category,
+      category,
+      autoCategory: category,
       source: fileName,
       status: flags.length || category === "Other" ? "needs_review" : "ok",
       flags,
@@ -124,7 +129,55 @@ export function markDuplicates(newRows, existing) {
 }
 
 export const monthKey = (d) => d.slice(0, 7);
-export const thisMonth = () => new Date().toISOString().slice(0, 7);
+export const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+export const thisMonth = () => todayISO().slice(0, 7);
+export const monthStartISO = () => `${thisMonth()}-01`;
+export const daysAgoISO = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** Transactions with from <= date <= to (either bound may be empty). */
+export const inRange = (txns, from, to) => txns.filter((t) => (!from || t.date >= from) && (!to || t.date <= to));
+
+export function spendInRange(txns, from, to) {
+  const out = {};
+  inRange(txns, from, to)
+    .filter((t) => t.type === "debit" && t.status !== "duplicate")
+    .forEach((t) => (out[t.category] = (out[t.category] || 0) + t.amount));
+  return out;
+}
+
+/**
+ * Month-end projection per budget category, assuming the pace so far continues.
+ * This is an estimate from past spending, not a guarantee.
+ */
+export function budgetProjection(txns, budgets, now = new Date()) {
+  const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const elapsed = Math.max(1, now.getDate());
+  const left = dim - elapsed;
+  const spentBy = spendByCategory(txns, thisMonth());
+  const rows = Object.entries(budgets).map(([category, planned]) => {
+    const spent = spentBy[category] || 0;
+    const projected = Math.round((spent / elapsed) * dim);
+    const pct = planned ? (spent / planned) * 100 : spent ? 100 : 0;
+    let status = "on_track";
+    if (planned && spent >= planned) status = "over";
+    else if (planned && projected > planned) status = "will_exceed";
+    else if (planned && pct >= 80) status = "near";
+    return {
+      category, planned, spent, pct, projected, status,
+      exceedBy: Math.max(0, projected - planned),
+      safeDaily: left > 0 ? Math.max(0, Math.floor((planned - spent) / left)) : 0,
+      dailyRate: Math.round(spent / elapsed),
+    };
+  });
+  return { rows, dim, elapsed, left };
+}
 
 export function totals(txns) {
   const active = txns.filter((t) => t.status !== "duplicate");
@@ -167,6 +220,27 @@ export function detectRecurring(txns) {
   return Object.values(groups)
     .filter((g) => new Set(g.map((t) => monthKey(t.date))).size >= 2)
     .map((g) => ({ merchant: g[0].merchant, amount: g[0].amount, occurrences: g.length }));
+}
+
+// ---- Reminders ----
+const isoLocal = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const addDaysISO = (iso, n) => {
+  const d = new Date(`${iso}T00:00:00`);
+  d.setDate(d.getDate() + n);
+  return isoLocal(d);
+};
+export const daysUntilISO = (iso) => Math.round((new Date(`${iso}T00:00:00`) - new Date(`${todayISO()}T00:00:00`)) / 86400000);
+export const CHANNELS = { in_app: "In-app", email: "Email", sms: "SMS", push: "Push" };
+export const getRemind = (s) => ({ enabled: true, daysBefore: 3, channel: "in_app", ...(s.remind || {}) });
+export const remindDate = (s) => addDaysISO(s.nextDue, -getRemind(s).daysBefore);
+/** Next due date after the user records that they paid it themselves. */
+export function advanceDue(s) {
+  const d = new Date(`${s.nextDue}T00:00:00`);
+  if (s.cycle === "Weekly") d.setDate(d.getDate() + 7);
+  else if (s.cycle === "Yearly") d.setFullYear(d.getFullYear() + 1);
+  else d.setMonth(d.getMonth() + 1);
+  return isoLocal(d);
 }
 
 export { CATEGORIES };

@@ -36,6 +36,10 @@ const seed = [
   [18, "BookMyShow", 700, "debit", "Entertainment"],
   [20, "Unknown Merchant 8841", 2200, "debit", "Other"],
   [24, "Zomato", 480, "debit", "Food"],
+  [15, "LPG Cylinder - Indane", 920, "debit", "Bills"],
+  [17, "Water Bill - BWSSB", 350, "debit", "Bills"],
+  [21, "Hotstar", 299, "debit", "Entertainment"],
+  [51, "Hotstar", 299, "debit", "Entertainment"],
   [29, "Netflix", 649, "debit", "Entertainment"],
   [30, "Spotify", 119, "debit", "Entertainment"],
   [36, "Netflix", 649, "debit", "Entertainment"],
@@ -55,11 +59,21 @@ export const seedTransactions = seed.map(([d, merchant, amount, type, category],
   flags: [],
 }));
 
+export const SUB_GROUPS = ["Needs", "Entertainment", "Finance", "Other"];
+export const SUB_SUGGESTIONS = {
+  Needs: ["LPG", "Water", "Electricity", "Rent", "Internet", "Mobile"],
+  Entertainment: ["Netflix", "Spotify", "Prime Video", "Hotstar", "YouTube Premium"],
+  Finance: ["Credit card", "Loan EMI", "Insurance"],
+  Other: [],
+};
+
 export const seedSubscriptions = [
-  { id: "s1", name: "Netflix", amount: 649, cycle: "Monthly", nextDue: iso(-3), kind: "subscription", autoDetected: true },
-  { id: "s2", name: "Spotify", amount: 119, cycle: "Monthly", nextDue: iso(-5), kind: "subscription", autoDetected: true },
-  { id: "s3", name: "BESCOM Electricity", amount: 1850, cycle: "Monthly", nextDue: iso(-9), kind: "bill", autoDetected: false },
-  { id: "s4", name: "Credit card payment", amount: 12000, cycle: "Monthly", nextDue: iso(-2), kind: "bill", autoDetected: false },
+  { id: "s1", name: "Electricity - BESCOM", group: "Needs", amount: 1850, cycle: "Monthly", nextDue: iso(-9), kind: "bill", autoDetected: false },
+  { id: "s2", name: "LPG Cylinder", group: "Needs", amount: 920, cycle: "Monthly", nextDue: iso(-12), kind: "bill", autoDetected: false },
+  { id: "s3", name: "Water - BWSSB", group: "Needs", amount: 350, cycle: "Monthly", nextDue: iso(-6), kind: "bill", autoDetected: false },
+  { id: "s4", name: "Netflix", group: "Entertainment", amount: 649, cycle: "Monthly", nextDue: iso(-3), kind: "subscription", autoDetected: true },
+  { id: "s5", name: "Spotify", group: "Entertainment", amount: 119, cycle: "Monthly", nextDue: iso(-5), kind: "subscription", autoDetected: true },
+  { id: "s6", name: "Credit card payment", group: "Finance", amount: 12000, cycle: "Monthly", nextDue: iso(-2), kind: "bill", autoDetected: false },
 ];
 
 export const seedBudgets = {

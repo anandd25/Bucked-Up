@@ -7,7 +7,6 @@ const SUGGESTIONS = [
   "Find duplicate transactions",
   "Set food budget to 5000",
   "Recategorise Unknown Merchant 8841 as Shopping",
-  "Pay my electricity bill",
 ];
 
 const catFrom = (text) => CATEGORIES.find((c) => text.toLowerCase().includes(c.toLowerCase()));
@@ -50,7 +49,15 @@ function orchestrate(text, { txns, budgets }) {
     return {
       reply: `Found ${hits.length} transaction(s) for "${m[1]}" totalling ${inr(hits.reduce((s, t) => s + t.amount, 0))}. Move them to ${cat}?`,
       trace: [...trace, `Analyse: ${hits.length} matches`, "Plan: update category", "Execute: waiting for your approval"],
-      proposal: { type: "recategorize", ids: hits.map((t) => t.id), cat, label: `Recategorise ${hits.length} transaction(s) to ${cat}` },
+      proposal: {
+        type: "recategorize",
+        groups: [...new Set(hits.map((t) => t.merchant))].map((merchant) => {
+          const own = hits.filter((t) => t.merchant === merchant);
+          return { merchant, from: own[0].category, ids: own.map((t) => t.id) };
+        }),
+        cat,
+        label: `Recategorise ${hits.length} transaction(s) to ${cat} and remember it for next time`,
+      },
     };
   }
 
@@ -100,7 +107,7 @@ function orchestrate(text, { txns, budgets }) {
   };
 }
 
-export default function Copilot({ txns, setTxns, budgets, setBudgets }) {
+export default function Copilot({ txns, budgets, setBudgets, learnCategory }) {
   const [msgs, setMsgs] = useState([
     { role: "ai", text: "Hi, I'm your spend copilot. Ask about your spending or tell me what to change. I always ask before changing anything." },
   ]);
@@ -121,15 +128,14 @@ export default function Copilot({ txns, setTxns, budgets, setBudgets }) {
     let note = "Cancelled. No changes made.";
     if (approve) {
       if (p.type === "budget") setBudgets((b) => ({ ...b, [p.cat]: p.amount }));
-      if (p.type === "recategorize")
-        setTxns((all) => all.map((t) => (p.ids.includes(t.id) ? { ...t, category: p.cat, status: t.status === "needs_review" ? "ok" : t.status } : t)));
+      if (p.type === "recategorize") p.groups.forEach((g) => learnCategory({ ids: g.ids, merchant: g.merchant, from: g.from, to: p.cat }));
       note = `Done: ${p.label}. Verified and saved.`;
     }
     setMsgs((m) => m.map((x, i) => (i === idx ? { ...x, proposal: null } : x)).concat({ role: "ai", text: note, trace: approve ? ["Execute: applied", "Verify: record updated", "Update: context saved"] : [] }));
   };
 
   return (
-    <div className="card chat">
+    <div className="chat">
       <div className="chat-log">
         {msgs.map((m, i) => (
           <div key={i} className={m.role === "user" ? "bubble user" : "bubble ai"}>
