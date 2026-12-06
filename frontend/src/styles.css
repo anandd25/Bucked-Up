@@ -127,3 +127,12 @@ label.check input { width: auto; }
 .explain { margin: 0; padding-left: 20px; line-height: 1.6; color: var(--muted); }
 .remind-edit { margin-top: 6px; gap: 8px; }
 .remind-edit select { width: auto; padding: 3px 6px; font-size: 12px; }
+
+.money-bar { display: flex; height: 38px; border-radius: 10px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); margin: 10px 0; }
+.money-seg { display: flex; align-items: center; justify-content: center; color: #101326; font-size: 12px; font-weight: 700; min-width: 2px; transition: width .3s; overflow: hidden; }
+.money-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.legend-item i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.legend-item b { color: var(--text); font-weight: 600; }
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.preview { border: 1px dashed var(--accent); border-radius: 10px; padding: 14px; }
+h4.sub { margin: 16px 0 4px; font-size: 14px; }

@@ -9,7 +9,8 @@ import Subscriptions from "./components/Subscriptions.jsx";
 import Budgets from "./components/Budgets.jsx";
 import Alerts from "./components/Alerts.jsx";
 import { buildAlerts } from "./lib/alerts.js";
-import { emptyProfile, seedBudgets, seedSubscriptions, seedTransactions } from "./data/mock.js";
+import Goals from "./components/Goals.jsx";
+import { emptyProfile, seedBudgets, seedGoals, seedSubscriptions, seedTransactions } from "./data/mock.js";
 
 const KEY = "upi-copilot-state-v2";
 
@@ -27,6 +28,7 @@ const NAV = [
   { id: "import", label: "Import Statement", icon: "⇪" },
   { id: "table", label: "Transaction Table", icon: "☰" },
   { id: "budgets", label: "Budgets", icon: "◔" },
+  { id: "goals", label: "Goals", icon: "🎯" },
   { id: "subs", label: "Subscriptions & Bills", icon: "⏰" },
   { id: "profile", label: "Profile", icon: "☺" },
 ];
@@ -43,12 +45,13 @@ export default function App() {
   const [rules, setRules] = useState(saved?.rules ?? []);
   const [corrections, setCorrections] = useState(saved?.corrections ?? []);
   const [dismissed, setDismissed] = useState(saved?.dismissed ?? []);
+  const [goals, setGoals] = useState(saved?.goals ?? seedGoals);
   const [page, setPage] = useState("summary");
   const [copilotOpen, setCopilotOpen] = useState(true);
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify({ session, profile, txns, subs, budgets, imports, rules, corrections, dismissed }));
-  }, [session, profile, txns, subs, budgets, imports, rules, corrections, dismissed]);
+    localStorage.setItem(KEY, JSON.stringify({ session, profile, txns, subs, budgets, imports, rules, corrections, dismissed, goals }));
+  }, [session, profile, txns, subs, budgets, imports, rules, corrections, dismissed, goals]);
 
   if (!session)
     return (
@@ -74,7 +77,7 @@ export default function App() {
   const openAlerts = alertList.filter((a) => !dismissed.includes(a.id));
 
   const ctx = {
-    alertList, dismissed, setDismissed,
+    alertList, dismissed, setDismissed, goals, setGoals,
     profile, setProfile, txns, setTxns, subs, setSubs, budgets, setBudgets,
     imports, setImports, rules, setRules, corrections, setCorrections, learnCategory, setPage,
   };
@@ -114,6 +117,7 @@ export default function App() {
         {page === "import" && <ImportStatement {...ctx} />}
         {page === "table" && <TransactionTable {...ctx} />}
         {page === "budgets" && <Budgets {...ctx} />}
+        {page === "goals" && <Goals {...ctx} />}
         {page === "subs" && <Subscriptions {...ctx} />}
         {page === "profile" && <Profile {...ctx} />}
       </main>

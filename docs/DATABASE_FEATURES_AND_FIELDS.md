@@ -90,3 +90,9 @@ Append-only. Every agent write references an approved proposal.
 
 ## 4. Aggregator note
 If you later use an Account Aggregator, add `consents` (`id`, `user_id`, `aa_consent_handle`, `status`, `fi_types`, `valid_from`, `valid_to`, `revoked_at`) and `aggregator_sync_runs` (`id`, `account_id`, `status`, `fetched_count`, `error`, `started_at`). The `accounts.source` field then distinguishes fetched data from uploaded statements, and failed syncs can fall back to manual import.
+
+## 5. Goals and savings plans
+`goals`: `id`, `user_id`, `name`, `goal_type` (bike, mobile, laptop, trip, emergency, other), `target_amount`, `saved_amount`, `target_date`, `status` (active, reached, paused, cancelled), `created_at`, `updated_at`
+`goal_contributions`: `id`, `goal_id`, `amount`, `contributed_on`, `note` (user-recorded savings, not payments)
+`goal_plans`: `id`, `user_id`, `computed_at`, `monthly_income`, `typical_spend`, `surplus`, `required_monthly`, `gap`, `suggested_cuts` (JSON: category, current, cut, new_limit), `earliest_date`, `run_id`
+Plans are estimates from past spending and must be shown as such. Applying cuts to budgets is a user-approved proposal.

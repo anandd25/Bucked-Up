@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
+import MoneyBar from "./MoneyBar.jsx";
+import { buildSegments, typicalMonth } from "../lib/planner.js";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { budgetProjection, inr } from "../lib/finance.js";
 
@@ -10,7 +12,11 @@ const STATUS = {
 };
 
 export default function Budgets({ txns, budgets, profile, setPage }) {
+  const [view, setView] = useState("typical");
   const { rows, dim, elapsed, left } = budgetProjection(txns, budgets);
+  const base = typicalMonth(txns, profile);
+  const monthSpend = Object.fromEntries(rows.map((r) => [r.category, r.spent]));
+  const bar = buildSegments(view === "typical" ? base.byCat : monthSpend, base.income);
   const planned = rows.reduce((s, r) => s + r.planned, 0);
   const spent = rows.reduce((s, r) => s + r.spent, 0);
   const projected = rows.reduce((s, r) => s + r.projected, 0);
@@ -24,6 +30,18 @@ export default function Budgets({ txns, budgets, profile, setPage }) {
         <div className="card stat"><span className="muted">Spent so far</span><b className="neg">{inr(spent)}</b><span className="muted small">{planned ? Math.round((spent / planned) * 100) : 0}% of plan</span></div>
         <div className="card stat"><span className="muted">Projected month-end</span><b className={projected > planned ? "neg" : "pos"}>{inr(projected)}</b><span className="muted small">at the current pace</span></div>
         <div className="card stat"><span className="muted">Days left</span><b>{left}</b><span className="muted small">day {elapsed} of {dim}</span></div>
+      </div>
+
+      <div className="card">
+        <div className="row between">
+          <h3>Where your income goes</h3>
+          <div className="tabs">
+            <button className={view === "typical" ? "tab active" : "tab"} onClick={() => setView("typical")}>Typical month</button>
+            <button className={view === "month" ? "tab active" : "tab"} onClick={() => setView("month")}>This month so far</button>
+          </div>
+        </div>
+        {base.income > 0 ? <MoneyBar {...bar} /> : <p className="muted">Set your monthly income in Profile to see the split.</p>}
+        <p className="muted small">Needs = Bills, Health and Food. Want to buy something big? Plan it under Goals.</p>
       </div>
 
       <div className={risky.length ? "card warn-card" : "card ok-card"}>

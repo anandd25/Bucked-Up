@@ -76,6 +76,10 @@ export const seedSubscriptions = [
   { id: "s6", name: "Credit card payment", group: "Finance", amount: 12000, cycle: "Monthly", nextDue: iso(-2), kind: "bill", autoDetected: false },
 ];
 
+export const seedGoals = [
+  { id: "g1", name: "New mobile", type: "Mobile", target: 60000, saved: 8000, targetDate: iso(-150), createdAt: iso(0) },
+];
+
 export const seedBudgets = {
   Food: 6000,
   Travel: 3000,
