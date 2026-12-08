@@ -3,17 +3,23 @@ import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { inr, monthKey } from "../lib/finance.js";
+import { useTheme } from "../lib/theme.jsx";
 
-const COLORS = ["#6c7bff", "#34d399", "#fbbf24", "#f87171", "#a78bfa", "#22d3ee", "#fb923c", "#94a3b8"];
-const tip = {
-  contentStyle: { background: "#1f2440", border: "1px solid #2b3157", borderRadius: 8, color: "#e8eaf6" },
-  itemStyle: { color: "#e8eaf6" },
-  formatter: (v) => inr(v),
-};
-const axis = { stroke: "#9aa0c3", fontSize: 12 };
+// Category colours avoid red and green, which are reserved for debit/loss and credit/profit.
+const COLORS = ["#6366f1", "#f59e0b", "#06b6d4", "#a855f7", "#f97316", "#ec4899", "#64748b", "#0ea5e9"];
 
 /** `txns` must already be filtered to the selected date range. */
 export default function Charts({ txns }) {
+  const { chart: c } = useTheme();
+  const tip = {
+    contentStyle: { background: c.tipBg, border: `1px solid ${c.tipBorder}`, borderRadius: 8, color: c.text },
+    itemStyle: { color: c.text },
+    labelStyle: { color: c.text },
+    formatter: (v) => inr(v),
+  };
+  const axis = { stroke: c.axis, fontSize: 12 };
+  const legend = { wrapperStyle: { color: c.text } };
+
   const data = useMemo(() => {
     const active = txns.filter((t) => t.status !== "duplicate");
     const debits = active.filter((t) => t.type === "debit");
@@ -45,11 +51,11 @@ export default function Charts({ txns }) {
         {data.byCat.length ? (
           <ResponsiveContainer width="100%" height={260}>
             <PieChart>
-              <Pie data={data.byCat} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={2}>
+              <Pie data={data.byCat} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={2} stroke={c.tipBg}>
                 {data.byCat.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
               </Pie>
               <Tooltip {...tip} />
-              <Legend />
+              <Legend {...legend} />
             </PieChart>
           </ResponsiveContainer>
         ) : empty}
@@ -60,10 +66,10 @@ export default function Charts({ txns }) {
         {data.byCat.length ? (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={data.byCat}>
-              <CartesianGrid stroke="#2b3157" strokeDasharray="3 3" />
+              <CartesianGrid stroke={c.grid} strokeDasharray="3 3" />
               <XAxis dataKey="name" {...axis} />
               <YAxis {...axis} />
-              <Tooltip {...tip} cursor={{ fill: "#ffffff10" }} />
+              <Tooltip {...tip} cursor={{ fill: c.cursor }} />
               <Bar dataKey="value" name="Spent" radius={[4, 4, 0, 0]}>
                 {data.byCat.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
               </Bar>
@@ -73,17 +79,17 @@ export default function Charts({ txns }) {
       </div>
 
       <div className="card">
-        <h3>Debit vs credit by month</h3>
+        <h3>Debit (red) vs credit (green) by month</h3>
         {data.monthly.length ? (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={data.monthly}>
-              <CartesianGrid stroke="#2b3157" strokeDasharray="3 3" />
+              <CartesianGrid stroke={c.grid} strokeDasharray="3 3" />
               <XAxis dataKey="month" {...axis} />
               <YAxis {...axis} />
-              <Tooltip {...tip} cursor={{ fill: "#ffffff10" }} />
-              <Legend />
-              <Bar dataKey="Debit" fill="#f87171" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Credit" fill="#34d399" radius={[4, 4, 0, 0]} />
+              <Tooltip {...tip} cursor={{ fill: c.cursor }} />
+              <Legend {...legend} />
+              <Bar dataKey="Debit" fill={c.red} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="Credit" fill={c.green} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         ) : empty}
@@ -94,11 +100,11 @@ export default function Charts({ txns }) {
         {data.daily.length ? (
           <ResponsiveContainer width="100%" height={260}>
             <LineChart data={data.daily}>
-              <CartesianGrid stroke="#2b3157" strokeDasharray="3 3" />
+              <CartesianGrid stroke={c.grid} strokeDasharray="3 3" />
               <XAxis dataKey="date" {...axis} />
               <YAxis {...axis} />
               <Tooltip {...tip} />
-              <Line type="monotone" dataKey="Spend" stroke="#6c7bff" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="Spend" stroke={c.red} strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         ) : empty}

@@ -29,17 +29,14 @@ export function Celebration({ goal, onClose, onViewCoupons }) {
         <div className="trophy">🏆</div>
         <h2>Goal reached!</h2>
         <p className="big-msg">You saved <b>{inr(goal.target)}</b> for <b>{goal.name}</b>.</p>
-        <p className="muted">
-          {days > 0 ? `You planned it and stuck with it for ${days} day(s). ` : "You did it. "}
-          You earned the <b>Goal achieved</b> badge and 50 points.
-        </p>
+        <p className="muted">{days > 0 ? `${days} days. ` : ""}+50 points</p>
         {goal.coupon && (
           <div className="coupon-win">
             <div>🎟️ You won a coupon!</div>
             <b>{goal.coupon.icon} {goal.coupon.offer}</b> <span className="muted small">{goal.coupon.title}</span>
           </div>
         )}
-        <p className="muted small">Go enjoy it. This app does not make payments, so buy it yourself when you are ready.</p>
+
         <div className="row">
           <button className="btn primary" autoFocus onClick={onClose}>Awesome!</button>
           {goal.coupon && <button className="btn ghost" onClick={onViewCoupons}>View my coupons</button>}

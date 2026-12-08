@@ -2,13 +2,13 @@
 import { addDaysISO, daysAgoISO, daysUntilISO, findUnusual, monthKey, todayISO } from "./finance.js";
 
 export const SEG_COLORS = {
-  Needs: "#6c7bff",
-  Entertainment: "#a78bfa",
+  Needs: "#818cf8",
+  Entertainment: "#c084fc",
   Shopping: "#fb923c",
   Travel: "#22d3ee",
   Other: "#94a3b8",
   Goals: "#fbbf24",
-  Surplus: "#34d399",
+  Surplus: "#4ade80", // green: money left over
 };
 
 // How much of each category is realistically cuttable (share of typical spend). Health is never suggested.

@@ -71,10 +71,7 @@ export default function ImportStatement({ txns, setTxns, imports, setImports, se
     <div className="stack">
       <div className="card">
         <h3>Import a bank / UPI statement</h3>
-        <p className="muted">
-          Upload a CSV with date, description and amount (or debit/credit) columns. The statement is analysed on its own first.
-          Nothing is saved until you confirm.
-        </p>
+        <p className="muted small">CSV only. Nothing is saved until you approve.</p>
         <div className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]); }}>
           <button className="btn primary" onClick={() => ref.current.click()}>Import statement</button>
           <span className="muted">or drop a CSV here</span>
@@ -100,9 +97,7 @@ export default function ImportStatement({ txns, setTxns, imports, setImports, se
                 <div className="card stat"><span className="muted">Credit</span><b className="pos">{inr(draft.insights.credit)}</b></div>
                 <div className="card stat"><span className="muted">Duplicates</span><b>{draft.insights.duplicates}</b></div>
               </div>
-              <p className="muted">
-                {draft.insights.review} need review (missing details or uncategorised), {draft.insights.unusual} unusual, {draft.insights.recurring} recurring merchants detected.
-              </p>
+              <p className="muted small">{draft.insights.review} to review · {draft.insights.unusual} unusual · {draft.insights.recurring} recurring</p>
               <div className="table-wrap short">
                 <table>
                   <thead><tr><th>Date</th><th>Merchant</th><th>Amount</th><th>Category</th><th>Status</th><th /></tr></thead>

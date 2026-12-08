@@ -25,12 +25,8 @@ export default function Coupons({ coupons, setCoupons, setPage }) {
     <div className="stack">
       <div className="card">
         <h3>🎟️ Your coupons</h3>
-        <p className="muted">
-          Earn coupons by reaching goals and unlocking badges. {unrevealed > 0 && <b className="pos">{unrevealed} new coupon(s) waiting to be scratched.</b>}
-        </p>
-        <p className="muted small">
-          These are sample offers for the demo, from fictional brands. Real coupons need partner integrations. Redeeming happens on the partner's site. This app never makes payments or asks for banking details.
-        </p>
+        {unrevealed > 0 && <p className="pos">{unrevealed} new to scratch</p>}
+        <p className="muted small">Sample offers. Redeem on the partner's site.</p>
         <div className="row">
           {FILTERS.map((f) => (
             <button key={f} className={filter === f ? "chip active-chip" : "chip"} onClick={() => setFilter(f)}>{f[0].toUpperCase() + f.slice(1)} ({count(f)})</button>
@@ -80,7 +76,7 @@ export default function Coupons({ coupons, setCoupons, setPage }) {
 
       <div className="card">
         <h3>How to earn more</h3>
-        <div className="list-row"><span>🏆 Reach any savings goal</span><span className="muted small">A coupon matched to what you saved for</span></div>
+        <div className="list-row"><span>🏆 Reach any savings goal</span><span className="muted small">Matched coupon</span></div>
         {Object.entries(BADGE_COUPONS).map(([id, c]) => {
           const b = BADGES.find((x) => x.id === id);
           const got = coupons.some((x) => x.source === `badge:${id}`);

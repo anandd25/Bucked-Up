@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import MoneyBar from "./MoneyBar.jsx";
+import { useTheme } from "../lib/theme.jsx";
 import { buildSegments, typicalMonth } from "../lib/planner.js";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { budgetProjection, inr } from "../lib/finance.js";
@@ -12,6 +13,7 @@ const STATUS = {
 };
 
 export default function Budgets({ txns, budgets, profile, setPage }) {
+  const { chart: c } = useTheme();
   const [view, setView] = useState("typical");
   const { rows, dim, elapsed, left } = budgetProjection(txns, budgets);
   const base = typicalMonth(txns, profile);
@@ -40,45 +42,41 @@ export default function Budgets({ txns, budgets, profile, setPage }) {
             <button className={view === "month" ? "tab active" : "tab"} onClick={() => setView("month")}>This month so far</button>
           </div>
         </div>
-        {base.income > 0 ? <MoneyBar {...bar} /> : <p className="muted">Set your monthly income in Profile to see the split.</p>}
-        <p className="muted small">Needs = Bills, Health and Food. Want to buy something big? Plan it under Goals.</p>
+        {base.income > 0 ? <MoneyBar {...bar} /> : <p className="muted">Set income in Profile.</p>}
+        <p className="muted small">Needs = Bills, Health, Food</p>
       </div>
 
       <div className={risky.length ? "card warn-card" : "card ok-card"}>
         {risky.length ? (
           <>
-            <b>If you keep spending at this pace, {risky.length} categor{risky.length > 1 ? "ies" : "y"} will go over budget:</b>
+            <b className="neg">At this pace, {risky.length} categor{risky.length > 1 ? "ies" : "y"} will exceed budget</b>
             <ul>
               {risky.map((r) => (
                 <li key={r.category}>
-                  {r.category}: {r.status === "over" ? `already ${inr(r.spent - r.planned)} over` : `projected ${inr(r.projected)} vs ${inr(r.planned)}, about ${inr(r.exceedBy)} over`}
-                  {r.status === "will_exceed" && `. Staying under needs about ${inr(r.safeDaily)} per day or less.`}
+                  {r.category}: {r.status === "over" ? `${inr(r.spent - r.planned)} over` : `${inr(r.exceedBy)} over by month end`}
+                  {r.status === "will_exceed" && ` · max ${inr(r.safeDaily)}/day`}
                 </li>
               ))}
             </ul>
           </>
         ) : (
-          <b>At the current pace you are projected to stay within every budget this month.</b>
+          <b className="pos">On track for every budget</b>
         )}
-        <p className="muted small">
-          Projection = spent so far ÷ days elapsed × days in month. It is an estimate based on past spending, not a guarantee.
-          {elapsed < 5 && " Early in the month it is less reliable."}
-          {profile.monthlyIncome > 0 && ` Projected spend is ${Math.round((projected / profile.monthlyIncome) * 100)}% of your monthly income.`}
-        </p>
+        <p className="muted small">Estimate from past spending{elapsed < 5 ? ", early in month" : ""}.</p>
       </div>
 
       <div className="card">
         <h3>Planned vs spent vs projected</h3>
         <ResponsiveContainer width="100%" height={280}>
           <BarChart data={chart}>
-            <CartesianGrid stroke="#2b3157" strokeDasharray="3 3" />
-            <XAxis dataKey="name" stroke="#9aa0c3" fontSize={12} />
-            <YAxis stroke="#9aa0c3" fontSize={12} />
-            <Tooltip formatter={(v) => inr(v)} contentStyle={{ background: "#1f2440", border: "1px solid #2b3157", borderRadius: 8 }} cursor={{ fill: "#ffffff10" }} />
-            <Legend />
-            <Bar dataKey="Planned" fill="#6c7bff" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="Spent" fill="#34d399" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="Projected" fill="#fbbf24" radius={[4, 4, 0, 0]} />
+            <CartesianGrid stroke={c.grid} strokeDasharray="3 3" />
+            <XAxis dataKey="name" stroke={c.axis} fontSize={12} />
+            <YAxis stroke={c.axis} fontSize={12} />
+            <Tooltip formatter={(v) => inr(v)} contentStyle={{ background: c.tipBg, border: `1px solid ${c.tipBorder}`, borderRadius: 8, color: c.text }} itemStyle={{ color: c.text }} labelStyle={{ color: c.text }} cursor={{ fill: c.cursor }} />
+            <Legend wrapperStyle={{ color: c.text }} />
+            <Bar dataKey="Planned" fill={c.accent} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="Spent" fill={c.red} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="Projected" fill={c.amber} radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>

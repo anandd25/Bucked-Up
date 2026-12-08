@@ -47,9 +47,7 @@ export default function Subscriptions({ subs, setSubs, txns }) {
 
       <div className="card">
         <h3>Reminder schedule</h3>
-        <p className="muted small">
-          Reminders appear in the Alerts panel on the reminder date. Email, SMS and push are saved as your preference and are sent once the backend scheduler is connected.
-        </p>
+        <p className="muted small">In-app only for now. Email, SMS and push need the backend.</p>
         {schedule.map((s) => {
           const rd = remindDate(s);
           const state = daysUntilISO(s.nextDue) < 0 ? "overdue" : rd <= today ? "due now" : "scheduled";
@@ -105,7 +103,7 @@ export default function Subscriptions({ subs, setSubs, txns }) {
         );
       })}
       {!subs.length && <div className="card muted">Nothing tracked yet.</div>}
-      <p className="muted small">Reminders only. This app never initiates payments.</p>
+      <p className="muted small">Reminders only. No payments.</p>
 
       {!!recurring.length && (
         <div className="card">

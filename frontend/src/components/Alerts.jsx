@@ -86,7 +86,7 @@ export default function Alerts({ alertList, dismissed, setDismissed, setTxns, su
         </div>
 
         <div className="card alert-detail">
-          {!sel && <p className="muted">Select an alert to see why it was raised and what you can do.</p>}
+          {!sel && <p className="muted">Select an alert.</p>}
           {sel && (
             <>
               <div className="row">
@@ -134,7 +134,7 @@ export default function Alerts({ alertList, dismissed, setDismissed, setTxns, su
                   </>
                 )}
               </div>
-              {sel.type === "duplicate" && <p className="muted small">Nothing is deleted. Duplicates stay in the table with a duplicate tag.</p>}
+
             </>
           )}
         </div>

@@ -40,7 +40,7 @@ export default function TransactionTable({ txns, setTxns, learnCategory, rules, 
     if (edit.to === t.category) return setEdit(null);
     const ids = edit.applyAll ? txns.filter((x) => x.merchant === t.merchant).map((x) => x.id) : [t.id];
     learnCategory({ ids, merchant: t.merchant, from: t.category, to: edit.to });
-    setNote(`Saved. ${ids.length} transaction(s) from "${t.merchant}" moved to ${edit.to}. The copilot will use ${edit.to} for "${t.merchant}" from now on.`);
+    setNote(`${t.merchant} → ${edit.to} (${ids.length}). Learned.`);
     setEdit(null);
   };
 
@@ -111,7 +111,7 @@ export default function TransactionTable({ txns, setTxns, learnCategory, rules, 
 
       <div className="card">
         <h3>What the AI has learned from your corrections</h3>
-        <p className="muted small">Categories are fixed. Changing one is saved as a correction and becomes a rule for future imports. {rules.length} rule(s) learned.</p>
+        <p className="muted small">{rules.length} rule(s) learned</p>
         {!corrections.length && <p className="muted">No corrections yet.</p>}
         {corrections.slice(0, 8).map((c) => (
           <div key={c.id} className="list-row">

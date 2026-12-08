@@ -13,6 +13,7 @@ import Goals from "./components/Goals.jsx";
 import { Celebration, Toasts } from "./components/Celebration.jsx";
 import { BADGES, earnedIds, levelFor } from "./lib/rewards.js";
 import Coupons from "./components/Coupons.jsx";
+import { ThemeToggle } from "./lib/theme.jsx";
 import { addDaysISO, todayISO } from "./lib/finance.js";
 import { BADGE_COUPONS, COUPON_VALID_DAYS, makeCode } from "./lib/coupons.js";
 import { emptyProfile, seedBudgets, seedGoals, seedSubscriptions, seedTransactions } from "./data/mock.js";
@@ -28,14 +29,14 @@ function load() {
 }
 
 const NAV = [
-  { id: "summary", label: "Transactions Summary", icon: "▦" },
+  { id: "summary", label: "Summary", icon: "▦" },
   { id: "alerts", label: "Alerts", icon: "🔔" },
-  { id: "import", label: "Import Statement", icon: "⇪" },
-  { id: "table", label: "Transaction Table", icon: "☰" },
+  { id: "import", label: "Import", icon: "⇪" },
+  { id: "table", label: "Transactions", icon: "☰" },
   { id: "budgets", label: "Budgets", icon: "◔" },
   { id: "goals", label: "Goals", icon: "🎯" },
   { id: "coupons", label: "Coupons", icon: "🎟️" },
-  { id: "subs", label: "Subscriptions & Bills", icon: "⏰" },
+  { id: "subs", label: "Bills", icon: "⏰" },
   { id: "profile", label: "Profile", icon: "☺" },
 ];
 
@@ -57,7 +58,7 @@ export default function App() {
   const [celebration, setCelebration] = useState(null);
   const [toasts, setToasts] = useState([]);
   const [page, setPage] = useState("summary");
-  const [copilotOpen, setCopilotOpen] = useState(true);
+  const [copilotOpen, setCopilotOpen] = useState(false);
 
   const dismissToast = (id) => setToasts((t) => t.filter((x) => x.id !== id));
   const toast = (icon, title, body) => {
@@ -114,6 +115,7 @@ export default function App() {
     setCorrections((c) => [{ id: `c${Date.now()}`, merchant, from, to, count: ids.length, at: new Date().toISOString() }, ...c]);
   };
 
+  const level = levelFor(BADGES.filter((b) => badges[b.id]).reduce((s, b) => s + b.points, 0));
   const alertList = buildAlerts({ txns, budgets, subs, profile });
   const openAlerts = alertList.filter((a) => !dismissed.includes(a.id));
 
@@ -124,10 +126,10 @@ export default function App() {
   };
 
   return (
-    <div className={copilotOpen ? "shell with-panel" : "shell"}>
-      <aside className="sidebar">
+    <div className="shell">
+      <header className="topnav">
         <div className="brand">₹ Spend Copilot</div>
-        <nav>
+        <nav className="nav-links" aria-label="Main">
           {NAV.map((n) => (
             <button key={n.id} className={page === n.id ? "nav active" : "nav"} onClick={() => setPage(n.id)}>
               <span className="icon">{n.icon}</span>
@@ -139,25 +141,13 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <div className="muted small">{session.email}</div>
-          <button className="btn ghost" onClick={() => { setSession(null); setPage("summary"); }}>Log out</button>
+        <div className="nav-right">
+          <button className="chip" onClick={() => setPage("goals")} title="Rewards">{level.icon} {level.name}</button>
+          <ThemeToggle />
+          <button className="btn ghost" onClick={() => { setSession(null); setPage("summary"); setCopilotOpen(false); }} title={session.email}>Log out</button>
         </div>
-      </aside>
+      </header>
       <main className="main">
-        <header className="topbar">
-          <h1>{NAV.find((n) => n.id === page).label}</h1>
-          <div className="row">
-            <button className="chip" onClick={() => setPage("goals")} title="View your rewards">
-              {levelFor(BADGES.filter((b) => badges[b.id]).reduce((s, b) => s + b.points, 0)).icon}{" "}
-              {levelFor(BADGES.filter((b) => badges[b.id]).reduce((s, b) => s + b.points, 0)).name}
-            </button>
-            <span className="muted">Hello, {profile.name || "there"}</span>
-            <button className="btn ghost" onClick={() => setCopilotOpen((o) => !o)}>
-              ✦ {copilotOpen ? "Hide" : "Show"} Copilot
-            </button>
-          </div>
-        </header>
         {page === "summary" && <Summary {...ctx} />}
         {page === "alerts" && <Alerts {...ctx} />}
         {page === "import" && <ImportStatement {...ctx} />}
@@ -168,12 +158,16 @@ export default function App() {
         {page === "subs" && <Subscriptions {...ctx} />}
         {page === "profile" && <Profile {...ctx} />}
       </main>
-      {copilotOpen && (
-        <aside className="copilot-panel">
-          <div className="panel-head"><b>✦ AI Copilot</b><span className="muted small">Asks before changing anything</span></div>
-          <Copilot {...ctx} />
-        </aside>
+      {!copilotOpen && (
+        <button className="copilot-fab" onClick={() => setCopilotOpen(true)} aria-label="Open AI Copilot" title="AI Copilot">✦</button>
       )}
+      <aside className={copilotOpen ? "copilot-panel open" : "copilot-panel"} aria-hidden={!copilotOpen}>
+        <div className="panel-head">
+          <b>✦ AI Copilot</b>
+          <button className="link" onClick={() => setCopilotOpen(false)} aria-label="Close copilot">✕</button>
+        </div>
+        <Copilot {...ctx} />
+      </aside>
       {celebration && <Celebration goal={celebration} onClose={() => setCelebration(null)} onViewCoupons={() => { setCelebration(null); setPage("coupons"); }} />}
       <Toasts items={toasts} onDismiss={dismissToast} />
     </div>

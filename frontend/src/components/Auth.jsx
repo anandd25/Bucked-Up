@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { ThemeToggle } from "../lib/theme.jsx";
 
 // UI only. Real auth (hashed passwords, JWT/session cookies, MFA) belongs to the backend.
 export default function Auth({ onAuth }) {
@@ -21,13 +22,13 @@ export default function Auth({ onAuth }) {
 
   return (
     <div className="auth-wrap">
+      <ThemeToggle fixed />
       <div className="auth-hero">
         <h1>₹ UPI Spend Copilot</h1>
-        <p>An agent team that imports your statements, categorises spending, tracks budgets and reminds you of bills.</p>
+        <p>Your AI money copilot.</p>
         <ul>
-          <li>Orchestrated agents: processing, categorisation, analysis, budgeting, reminders</li>
-          <li>Nothing is changed or paid without your approval</li>
-          <li>We never ask for banking passwords or PINs</li>
+          <li>Nothing changes without your approval</li>
+          <li>We never ask for banking credentials</li>
         </ul>
       </div>
       <form className="card auth-card" onSubmit={submit}>
@@ -45,7 +46,7 @@ export default function Auth({ onAuth }) {
         )}
         {err && <div className="error">{err}</div>}
         <button className="btn primary" type="submit">{mode === "login" ? "Login" : "Create account"}</button>
-        <p className="muted small">Demo mode: any valid email and 8+ character password works.</p>
+        <p className="muted small">Demo: any email, 8+ character password.</p>
       </form>
     </div>
   );

@@ -28,25 +28,17 @@ function CutTable({ plan }) {
 
 function Advice({ plan, base }) {
   if (!plan.remaining) return null;
-  if (base.incomeSource === "none") return <p className="error">Set your monthly income in Profile to get a savings plan.</p>;
-  if (plan.onTrack)
-    return <p className="pos">You need {inr(plan.required)} per month and your surplus is about {inr(plan.free)}. You can fund this without cutting anything.</p>;
+  if (base.incomeSource === "none") return <p className="error">Set income in Profile.</p>;
+  if (plan.onTrack) return <p className="pos">Need {inr(plan.required)}/month. Surplus {inr(plan.free)}. No cuts needed.</p>;
   return (
     <div>
-      <p>
-        You need <b>{inr(plan.required)}</b> per month but your typical surplus is <b>{inr(plan.free)}</b>. That is a gap of <b className="neg">{inr(plan.gap)}</b> a month.
-      </p>
-      {plan.cuts.length > 0 && <p className="muted">Suggested cuts, spread across categories by how easy they are to trim:</p>}
+      <p>Need <b>{inr(plan.required)}</b>/month · surplus <b>{inr(plan.free)}</b> · gap <b className="neg">{inr(plan.gap)}</b></p>
       {plan.cuts.length > 0 && <CutTable plan={plan} />}
       {plan.shortfall > 0 ? (
-        <p className="error">
-          Even with these cuts you are still {inr(plan.shortfall)} a month short.
-          {plan.earliest && ` The earliest realistic date is about ${plan.earliest}.`} You could also lower the target or add income.
-        </p>
+        <p className="error">Still {inr(plan.shortfall)}/month short{plan.earliest ? `. Earliest date ~${plan.earliest}` : ""}.</p>
       ) : (
-        <p className="pos">These cuts cover the gap.</p>
+        <p className="pos">Cuts cover the gap.</p>
       )}
-      {plan.atCurrent && <p className="muted small">With no cuts, your surplus alone reaches these goals around {plan.atCurrent}.</p>}
     </div>
   );
 }
@@ -97,7 +89,7 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
   };
   const applyCuts = () => {
     setBudgets((b) => ({ ...b, ...Object.fromEntries(plan.cuts.map((c) => [c.category, c.newAmount])) }));
-    setNote("Budget limits updated to the suggested amounts. You can change them in Profile.");
+    setNote("Budget limits updated.");
   };
 
   return (
@@ -113,7 +105,7 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
 
       <div className="card">
         <h3>Where your income goes (typical month)</h3>
-        {base.income > 0 ? <MoneyBar {...now} /> : <p className="muted">Set your monthly income in Profile to see the split.</p>}
+        {base.income > 0 ? <MoneyBar {...now} /> : <p className="muted">Set income in Profile.</p>}
       </div>
 
       {goals.length > 0 && (
@@ -127,12 +119,12 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
               {plan.cuts.length > 0 && (
                 <div className="row" style={{ marginTop: 12 }}>
                   <button className="btn primary" onClick={applyCuts}>Apply these as my budget limits</button>
-                  <span className="muted small">Only changes your budget limits. Nothing is paid or moved.</span>
+
                 </div>
               )}
             </>
           )}
-          <p className="muted small">Estimates based on your past spending. They are not guarantees, and this is not investment advice.</p>
+          <p className="muted small">Estimates, not guarantees.</p>
         </div>
       )}
 
@@ -165,7 +157,7 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
           </div>
         ))}
       </div>
-      {!goals.length && <div className="card muted">No goals yet. Add one below and the copilot will show where to cut.</div>}
+      {!goals.length && <div className="card muted">No goals yet.</div>}
 
       <Rewards badges={badges} goals={goals} />
 

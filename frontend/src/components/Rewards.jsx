@@ -44,7 +44,7 @@ export default function Rewards({ badges, goals }) {
           ))}
         </>
       )}
-      <p className="muted small">Badges and points are in-app recognition only.</p>
+
     </div>
   );
 }

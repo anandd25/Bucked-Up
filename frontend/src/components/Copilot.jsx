@@ -1,13 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { CATEGORIES, findDuplicates, findUnusual, inr, spendByCategory, thisMonth, totals } from "../lib/finance.js";
 
-const SUGGESTIONS = [
-  "How much did I spend on food this month?",
-  "Find my unusual expenses",
-  "Find duplicate transactions",
-  "Set food budget to 5000",
-  "Recategorise Unknown Merchant 8841 as Shopping",
-];
 
 const catFrom = (text) => CATEGORIES.find((c) => text.toLowerCase().includes(c.toLowerCase()));
 
@@ -102,7 +95,7 @@ function orchestrate(text, { txns, budgets }) {
   }
 
   return {
-    reply: "I can answer spending questions, find unusual or duplicate transactions, recategorise merchants and update budgets. Try one of the suggestions.",
+    reply: "I can answer spending questions, find unusual or duplicate transactions, recategorise merchants and update budgets. ",
     trace: [...trace, "Plan: no matching skill"],
   };
 }
@@ -159,10 +152,13 @@ export default function Copilot({ txns, budgets, setBudgets, learnCategory }) {
         ))}
         <div ref={end} />
       </div>
-      <div className="chips">{SUGGESTIONS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>
       <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask or instruct the copilot…" />
-        <button className="btn primary" type="submit">Send</button>
+        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask the copilot…" />
+        <button className="send-btn" type="submit" disabled={!input.trim()} aria-label="Send" title="Send">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" />
+          </svg>
+        </button>
       </form>
     </div>
   );
