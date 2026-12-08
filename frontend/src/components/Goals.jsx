@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
 import MoneyBar from "./MoneyBar.jsx";
+import Rewards from "./Rewards.jsx";
+import { goalCoupon } from "../lib/coupons.js";
 import { inr, todayISO, addDaysISO } from "../lib/finance.js";
 import { buildSegments, goalMath, planGoals, typicalMonth } from "../lib/planner.js";
 
@@ -49,7 +51,7 @@ function Advice({ plan, base }) {
   );
 }
 
-export default function Goals({ txns, profile, goals, setGoals, budgets, setBudgets }) {
+export default function Goals({ txns, profile, goals, setGoals, budgets, setBudgets, badges, toast, celebrate, coupons, issueCoupon }) {
   const blank = { name: "", type: "Bike", target: "", saved: "", targetDate: "" };
   const [f, setF] = useState(blank);
   const [add, setAdd] = useState({});
@@ -79,9 +81,19 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
   };
   const contribute = (id) => {
     const v = Number(add[id]);
-    if (!(v > 0)) return;
-    setGoals(goals.map((g) => (g.id === id ? { ...g, saved: Math.min(g.target, g.saved + v) } : g)));
+    const g = goals.find((x) => x.id === id);
+    if (!(v > 0) || !g) return;
+    const saved = Math.min(g.target, g.saved + v);
+    const done = saved >= g.target;
+    const was = (g.saved / g.target) * 100;
+    const now = (saved / g.target) * 100;
+    const milestone = [75, 50, 25].find((m) => was < m && now >= m);
+    const updated = { ...g, saved, reachedAt: done ? todayISO() : g.reachedAt };
+    setGoals(goals.map((x) => (x.id === id ? updated : x)));
     setAdd({ ...add, [id]: "" });
+    if (done) celebrate({ ...updated, coupon: issueCoupon(`goal:${g.id}`, goalCoupon(g.type, g.name)) });
+    else if (milestone) toast("🎉", `${milestone}% of "${g.name}" saved`, milestone === 75 ? "Nearly there. Keep going!" : "Great progress. Keep it up!");
+    else toast("👍", `Added ${inr(saved - g.saved)} to "${g.name}"`, "");
   };
   const applyCuts = () => {
     setBudgets((b) => ({ ...b, ...Object.fromEntries(plan.cuts.map((c) => [c.category, c.newAmount])) }));
@@ -126,14 +138,19 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
 
       <div className="goal-grid">
         {plan.items.map((g) => (
-          <div key={g.id} className="card">
+          <div key={g.id} className={g.done ? "card goal-won" : "card"}>
             <div className="row between">
-              <h3 style={{ margin: 0 }}>{g.name} <span className="pill gray">{g.type}</span></h3>
+              <h3 style={{ margin: 0 }}>{g.done ? "🏆 " : ""}{g.name} <span className="pill gray">{g.type}</span></h3>
               <button className="link" onClick={() => window.confirm(`Delete goal "${g.name}"?`) && setGoals(goals.filter((x) => x.id !== g.id))}>Delete</button>
             </div>
             <div className="bar" style={{ margin: "12px 0 6px" }}><div className="fill" style={{ width: `${g.progress}%` }} /></div>
             <div className="row between"><span>{inr(g.saved)} of {inr(g.target)}</span><span className="muted">{Math.round(g.progress)}%</span></div>
-            {g.done ? <p className="pos">Goal reached.</p> : (
+            {g.done ? (
+              <div className="row between">
+                <span className="pos">Goal reached{g.reachedAt ? ` on ${g.reachedAt}` : ""}. Well done!</span>
+                <button className="link" onClick={() => celebrate({ ...g, coupon: coupons.find((c) => c.source === `goal:${g.id}`) })}>Celebrate again</button>
+              </div>
+            ) : (
               <p className="muted small">
                 {g.pastDue ? "Target date has passed. " : `${g.months} month(s) to ${g.targetDate}. `}
                 Needs about <b>{inr(g.required)}</b> per month.
@@ -149,6 +166,8 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
         ))}
       </div>
       {!goals.length && <div className="card muted">No goals yet. Add one below and the copilot will show where to cut.</div>}
+
+      <Rewards badges={badges} goals={goals} />
 
       <form className="card form-grid" onSubmit={submit}>
         <h3>Add a goal</h3>

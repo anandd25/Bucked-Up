@@ -96,3 +96,10 @@ If you later use an Account Aggregator, add `consents` (`id`, `user_id`, `aa_con
 `goal_contributions`: `id`, `goal_id`, `amount`, `contributed_on`, `note` (user-recorded savings, not payments)
 `goal_plans`: `id`, `user_id`, `computed_at`, `monthly_income`, `typical_spend`, `surplus`, `required_monthly`, `gap`, `suggested_cuts` (JSON: category, current, cut, new_limit), `earliest_date`, `run_id`
 Plans are estimates from past spending and must be shown as such. Applying cuts to budgets is a user-approved proposal.
+
+## 6. Coupons
+`coupon_offers` (catalogue): `id`, `partner_id`, `title`, `offer_text`, `trigger_type` (goal_reached, badge, level_up), `trigger_key` (goal type or badge id), `valid_days`, `stock`, `terms`, `active`
+`partners`: `id`, `name`, `logo_url`, `redeem_url`, `status`
+`user_coupons`: `id`, `user_id`, `offer_id`, `source` (unique per user, e.g. `goal:<id>`, `badge:<id>`), `code` (unique, issued by the partner or generated), `status` (new, revealed, used, expired), `issued_at`, `revealed_at`, `used_at`, `expires_at`
+`badges_earned`: `user_id`, `badge_id`, `earned_at`
+Rules: the unique `source` per user prevents issuing the same reward twice. Redemption happens on the partner's side. Never store payment or banking details.
