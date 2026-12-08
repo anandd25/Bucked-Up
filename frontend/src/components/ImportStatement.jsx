@@ -71,7 +71,6 @@ export default function ImportStatement({ txns, setTxns, imports, setImports, se
     <div className="stack">
       <div className="card">
         <h3>Import a bank / UPI statement</h3>
-        <p className="muted small">CSV only. Nothing is saved until you approve.</p>
         <div className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]); }}>
           <button className="btn primary" onClick={() => ref.current.click()}>Import statement</button>
           <span className="muted">or drop a CSV here</span>

@@ -24,7 +24,6 @@ export default function Alerts({ alertList, dismissed, setDismissed, setTxns, su
   const pool = showDismissed ? alertList.filter(isDismissed) : open;
   const list = pool.filter((a) => type === "all" || a.type === type);
   const sel = alertList.find((a) => a.id === selId);
-  const count = (t) => open.filter((a) => t === "all" || a.type === t).length;
 
   const dismiss = (a) => { setDismissed((d) => [...d, a.id]); setSelId(null); setNote("Alert dismissed."); };
   const restore = (a) => { setDismissed((d) => d.filter((x) => x !== a.id)); setNote("Alert restored."); };
@@ -56,13 +55,7 @@ export default function Alerts({ alertList, dismissed, setDismissed, setTxns, su
       {note && <div className="success">{note}</div>}
       <div className="card">
         <div className="row between">
-          <div className="row">
-            {["all", ...Object.keys(ALERT_TYPES)].map((t) => (
-              <button key={t} className={type === t ? "chip active-chip" : "chip"} onClick={() => setType(t)}>
-                {t === "all" ? "All" : ALERT_TYPES[t]} ({count(t)})
-              </button>
-            ))}
-          </div>
+          <b>{open.length} open</b>
           <label className="check">
             <input type="checkbox" checked={showDismissed} onChange={(e) => { setShowDismissed(e.target.checked); setSelId(null); }} />
             Show dismissed
@@ -77,10 +70,9 @@ export default function Alerts({ alertList, dismissed, setDismissed, setTxns, su
             <button key={a.id} className={a.id === selId ? "alert-row selected" : "alert-row"} onClick={() => { setSelId(a.id); setNote(""); }}>
               <span className={`dot ${SEV_CLS[a.severity]}`} />
               <span className="alert-text">
-                <b>{a.title}</b>
-                <span className="muted small">{a.summary}</span>
+                <b className={`t-${SEV_CLS[a.severity]}`}>{a.title}</b>
+                <span className="small">{a.summary}</span>
               </span>
-              <span className="pill gray">{ALERT_TYPES[a.type]}</span>
             </button>
           ))}
         </div>

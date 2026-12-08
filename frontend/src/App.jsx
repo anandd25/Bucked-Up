@@ -13,6 +13,7 @@ import Goals from "./components/Goals.jsx";
 import { Celebration, Toasts } from "./components/Celebration.jsx";
 import { BADGES, earnedIds, levelFor } from "./lib/rewards.js";
 import Coupons from "./components/Coupons.jsx";
+import { Icon } from "./lib/icons.jsx";
 import { ThemeToggle } from "./lib/theme.jsx";
 import { addDaysISO, todayISO } from "./lib/finance.js";
 import { BADGE_COUPONS, COUPON_VALID_DAYS, makeCode } from "./lib/coupons.js";
@@ -29,15 +30,15 @@ function load() {
 }
 
 const NAV = [
-  { id: "summary", label: "Summary", icon: "▦" },
-  { id: "alerts", label: "Alerts", icon: "🔔" },
-  { id: "import", label: "Import", icon: "⇪" },
-  { id: "table", label: "Transactions", icon: "☰" },
-  { id: "budgets", label: "Budgets", icon: "◔" },
-  { id: "goals", label: "Goals", icon: "🎯" },
-  { id: "coupons", label: "Coupons", icon: "🎟️" },
-  { id: "subs", label: "Bills", icon: "⏰" },
-  { id: "profile", label: "Profile", icon: "☺" },
+  { id: "summary", label: "Summary", icon: "dashboard" },
+  { id: "alerts", label: "Alerts", icon: "bell" },
+  { id: "import", label: "Import", icon: "upload" },
+  { id: "table", label: "Transactions", icon: "table" },
+  { id: "budgets", label: "Budgets", icon: "wallet" },
+  { id: "goals", label: "Goals", icon: "target" },
+  { id: "coupons", label: "Coupons", icon: "ticket" },
+  { id: "subs", label: "Bills", icon: "calendar" },
+  { id: "profile", label: "Profile", icon: "user" },
 ];
 
 export default function App() {
@@ -132,7 +133,7 @@ export default function App() {
         <nav className="nav-links" aria-label="Main">
           {NAV.map((n) => (
             <button key={n.id} className={page === n.id ? "nav active" : "nav"} onClick={() => setPage(n.id)}>
-              <span className="icon">{n.icon}</span>
+              <Icon name={n.icon} size={17} />
               {n.label}
               {n.id === "coupons" && coupons.some((c) => c.status === "new") && <span className="badge">{coupons.filter((c) => c.status === "new").length}</span>}
               {n.id === "alerts" && openAlerts.length > 0 && (
@@ -142,7 +143,7 @@ export default function App() {
           ))}
         </nav>
         <div className="nav-right">
-          <button className="chip" onClick={() => setPage("goals")} title="Rewards">{level.icon} {level.name}</button>
+          <button className="chip" onClick={() => setPage("goals")} title="Rewards"><Icon name={level.icon} size={14} /> {level.name}</button>
           <ThemeToggle />
           <button className="btn ghost" onClick={() => { setSession(null); setPage("summary"); setCopilotOpen(false); }} title={session.email}>Log out</button>
         </div>
@@ -159,12 +160,12 @@ export default function App() {
         {page === "profile" && <Profile {...ctx} />}
       </main>
       {!copilotOpen && (
-        <button className="copilot-fab" onClick={() => setCopilotOpen(true)} aria-label="Open AI Copilot" title="AI Copilot">✦</button>
+        <button className="copilot-fab" onClick={() => setCopilotOpen(true)} aria-label="Open AI Copilot" title="AI Copilot"><Icon name="sparkles" size={24} /></button>
       )}
       <aside className={copilotOpen ? "copilot-panel open" : "copilot-panel"} aria-hidden={!copilotOpen}>
         <div className="panel-head">
-          <b>✦ AI Copilot</b>
-          <button className="link" onClick={() => setCopilotOpen(false)} aria-label="Close copilot">✕</button>
+          <b className="row"><Icon name="sparkles" size={18} /> AI Copilot</b>
+          <button className="link" onClick={() => setCopilotOpen(false)} aria-label="Close copilot"><Icon name="close" size={20} /></button>
         </div>
         <Copilot {...ctx} />
       </aside>

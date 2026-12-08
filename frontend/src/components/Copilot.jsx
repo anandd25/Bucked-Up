@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Icon } from "../lib/icons.jsx";
 import { CATEGORIES, findDuplicates, findUnusual, inr, spendByCategory, thisMonth, totals } from "../lib/finance.js";
 
 
@@ -155,9 +156,7 @@ export default function Copilot({ txns, budgets, setBudgets, learnCategory }) {
       <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(input); }}>
         <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask the copilot…" />
         <button className="send-btn" type="submit" disabled={!input.trim()} aria-label="Send" title="Send">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" />
-          </svg>
+          <Icon name="send" size={18} />
         </button>
       </form>
     </div>

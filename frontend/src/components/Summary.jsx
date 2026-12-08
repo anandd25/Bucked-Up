@@ -37,7 +37,6 @@ export default function Summary({ txns, profile }) {
           </div>
         </div>
         {invalid && <div className="error">"From" date must be on or before "To" date.</div>}
-        {!invalid && <p className="muted small">Everything on this page is limited to {from || "the beginning"} to {to || "today"}.</p>}
       </div>
 
       <div className="grid4">

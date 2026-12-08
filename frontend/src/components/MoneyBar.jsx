@@ -1,7 +1,7 @@
 import React from "react";
 import { inr } from "../lib/finance.js";
 
-/** Horizontal stacked bar. segs: [{ label, detail, amount, color }]. total = full width in rupees. */
+/** Horizontal stacked bar with a table of the same split. segs: [{ label, amount, color }]. total = full width in rupees. */
 export default function MoneyBar({ segs, total, over = 0 }) {
   return (
     <div>
@@ -15,15 +15,21 @@ export default function MoneyBar({ segs, total, over = 0 }) {
           );
         })}
       </div>
-      <div className="money-legend">
-        {segs.map((s) => (
-          <span key={s.label} className="legend-item">
-            <i style={{ background: s.color }} />
-            <b>{s.label}</b> {inr(s.amount)} · {((s.amount / total) * 100).toFixed(0)}%
-          </span>
-        ))}
+      <div className="table-wrap">
+        <table className="split-table">
+          <thead><tr><th>Category</th><th>Amount</th><th>Share</th></tr></thead>
+          <tbody>
+            {segs.map((s) => (
+              <tr key={s.label}>
+                <td><i className="split-dot" style={{ background: s.color }} />{s.label}</td>
+                <td>{inr(s.amount)}</td>
+                <td>{((s.amount / total) * 100).toFixed(0)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      {over > 0 && <p className="error">Spending exceeds income by {inr(over)}, so there is no surplus.</p>}
+      {over > 0 && <p className="error">Spending exceeds income by {inr(over)}.</p>}
     </div>
   );
 }

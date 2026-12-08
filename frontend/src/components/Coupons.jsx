@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { daysUntilISO } from "../lib/finance.js";
 import { BADGE_COUPONS } from "../lib/coupons.js";
+import { Icon } from "../lib/icons.jsx";
 import { BADGES } from "../lib/rewards.js";
 
 const FILTERS = ["active", "used", "expired", "all"];
@@ -24,7 +25,7 @@ export default function Coupons({ coupons, setCoupons, setPage }) {
   return (
     <div className="stack">
       <div className="card">
-        <h3>🎟️ Your coupons</h3>
+        <h3 className="row"><Icon name="ticket" size={20} /> Your coupons</h3>
         {unrevealed > 0 && <p className="pos">{unrevealed} new to scratch</p>}
         <p className="muted small">Sample offers. Redeem on the partner's site.</p>
         <div className="row">
@@ -41,7 +42,7 @@ export default function Coupons({ coupons, setCoupons, setPage }) {
           return (
             <div key={c.id} className={`coupon ${st}`}>
               <div className="coupon-main">
-                <div className="coupon-icon">{c.icon}</div>
+                <div className="coupon-icon"><Icon name={c.icon} size={38} strokeWidth={1.5} /></div>
                 <div>
                   <div className="coupon-offer">{c.offer}</div>
                   <b>{c.title}</b>
@@ -76,13 +77,13 @@ export default function Coupons({ coupons, setCoupons, setPage }) {
 
       <div className="card">
         <h3>How to earn more</h3>
-        <div className="list-row"><span>🏆 Reach any savings goal</span><span className="muted small">Matched coupon</span></div>
+        <div className="list-row"><span className="row"><Icon name="trophy" size={16} /> Reach any savings goal</span><span className="muted small">Matched coupon</span></div>
         {Object.entries(BADGE_COUPONS).map(([id, c]) => {
           const b = BADGES.find((x) => x.id === id);
           const got = coupons.some((x) => x.source === `badge:${id}`);
           return (
             <div key={id} className="list-row">
-              <span>{b.icon} {b.title}: {b.desc}</span>
+              <span className="row"><Icon name={b.icon} size={16} /> {b.title}: {b.desc}</span>
               <span className={got ? "pill green" : "muted small"}>{got ? "earned" : c.title}</span>
             </div>
           );

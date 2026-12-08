@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { inr, todayISO } from "../lib/finance.js";
+import { Icon } from "../lib/icons.jsx";
 
 const COLORS = ["#6c7bff", "#34d399", "#fbbf24", "#f87171", "#a78bfa", "#22d3ee", "#fb923c"];
 
@@ -26,14 +27,14 @@ export function Celebration({ goal, onClose, onViewCoupons }) {
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Goal reached">
       <Confetti />
       <div className="celebrate-card">
-        <div className="trophy">🏆</div>
+        <div className="trophy"><Icon name="trophy" size={72} strokeWidth={1.5} /></div>
         <h2>Goal reached!</h2>
         <p className="big-msg">You saved <b>{inr(goal.target)}</b> for <b>{goal.name}</b>.</p>
         <p className="muted">{days > 0 ? `${days} days. ` : ""}+50 points</p>
         {goal.coupon && (
           <div className="coupon-win">
-            <div>🎟️ You won a coupon!</div>
-            <b>{goal.coupon.icon} {goal.coupon.offer}</b> <span className="muted small">{goal.coupon.title}</span>
+            <div className="row" style={{ justifyContent: "center" }}><Icon name="ticket" size={16} /> You won a coupon!</div>
+            <b className="row" style={{ justifyContent: "center" }}><Icon name={goal.coupon.icon} size={18} /> {goal.coupon.offer}</b> <span className="muted small">{goal.coupon.title}</span>
           </div>
         )}
 
@@ -51,7 +52,7 @@ export function Toasts({ items, onDismiss }) {
     <div className="toasts" aria-live="polite">
       {items.map((t) => (
         <div key={t.id} className="toast" onClick={() => onDismiss(t.id)}>
-          <span className="toast-icon">{t.icon}</span>
+          <span className="toast-icon"><Icon name={t.icon} size={26} /></span>
           <span><b>{t.title}</b>{t.body && <span className="muted small"><br />{t.body}</span>}</span>
         </div>
       ))}

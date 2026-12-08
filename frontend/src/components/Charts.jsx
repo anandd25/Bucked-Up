@@ -47,7 +47,7 @@ export default function Charts({ txns }) {
   return (
     <div className="chart-grid">
       <div className="card">
-        <h3>Spend by category (pie)</h3>
+        <h3>SPEND BY CATEGORY</h3>
         {data.byCat.length ? (
           <ResponsiveContainer width="100%" height={260}>
             <PieChart>
@@ -79,7 +79,7 @@ export default function Charts({ txns }) {
       </div>
 
       <div className="card">
-        <h3>Debit (red) vs credit (green) by month</h3>
+        <h3>DEBIT VS CREDIT</h3>
         {data.monthly.length ? (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={data.monthly}>

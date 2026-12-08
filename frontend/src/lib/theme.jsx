@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { Icon } from "./icons.jsx";
 
 const KEY = "upi-copilot-theme";
 const Ctx = createContext({ theme: "light", toggle: () => {}, chart: {} });
@@ -6,7 +7,7 @@ const Ctx = createContext({ theme: "light", toggle: () => {}, chart: {} });
 // Recharts needs real colour values (CSS variables do not work in SVG attributes).
 const CHART = {
   light: { grid: "#d5dbe8", axis: "#475069", tipBg: "#ffffff", tipBorder: "#d5dbe8", text: "#0a0d1a", cursor: "#00000008", green: "#15803d", red: "#dc2626", amber: "#b45309", accent: "#4338ca" },
-  dark: { grid: "#2b3157", axis: "#9aa0c3", tipBg: "#1f2440", tipBorder: "#2b3157", text: "#e8eaf6", cursor: "#ffffff10", green: "#34d399", red: "#f87171", amber: "#fbbf24", accent: "#6c7bff" },
+  dark: { grid: "#262626", axis: "#a3a3a3", tipBg: "#0a0a0a", tipBorder: "#262626", text: "#f5f5f5", cursor: "#ffffff12", green: "#4ade80", red: "#f87171", amber: "#fbbf24", accent: "#818cf8" },
 };
 
 function initial() {
@@ -35,7 +36,7 @@ export function ThemeToggle({ fixed = false }) {
   const dark = theme === "dark";
   return (
     <button className={fixed ? "btn ghost theme-toggle theme-fixed" : "btn ghost theme-toggle"} onClick={toggle} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Switch to light mode" : "Switch to dark mode"}>
-      {dark ? "☀️ Light" : "🌙 Dark"}
+      <Icon name={dark ? "sun" : "moon"} size={16} /> {dark ? "Light" : "Dark"}
     </button>
   );
 }

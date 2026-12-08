@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import MoneyBar from "./MoneyBar.jsx";
 import Rewards from "./Rewards.jsx";
 import { goalCoupon } from "../lib/coupons.js";
+import { Icon } from "../lib/icons.jsx";
 import { inr, todayISO, addDaysISO } from "../lib/finance.js";
 import { buildSegments, goalMath, planGoals, typicalMonth } from "../lib/planner.js";
 
@@ -29,7 +30,7 @@ function CutTable({ plan }) {
 function Advice({ plan, base }) {
   if (!plan.remaining) return null;
   if (base.incomeSource === "none") return <p className="error">Set income in Profile.</p>;
-  if (plan.onTrack) return <p className="pos">Need {inr(plan.required)}/month. Surplus {inr(plan.free)}. No cuts needed.</p>;
+  if (plan.onTrack) return null;
   return (
     <div>
       <p>Need <b>{inr(plan.required)}</b>/month · surplus <b>{inr(plan.free)}</b> · gap <b className="neg">{inr(plan.gap)}</b></p>
@@ -84,8 +85,8 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
     setGoals(goals.map((x) => (x.id === id ? updated : x)));
     setAdd({ ...add, [id]: "" });
     if (done) celebrate({ ...updated, coupon: issueCoupon(`goal:${g.id}`, goalCoupon(g.type, g.name)) });
-    else if (milestone) toast("🎉", `${milestone}% of "${g.name}" saved`, milestone === 75 ? "Nearly there. Keep going!" : "Great progress. Keep it up!");
-    else toast("👍", `Added ${inr(saved - g.saved)} to "${g.name}"`, "");
+    else if (milestone) toast("party", `${milestone}% of "${g.name}" saved`, milestone === 75 ? "Nearly there. Keep going!" : "Great progress. Keep it up!");
+    else toast("thumbs", `Added ${inr(saved - g.saved)} to "${g.name}"`, "");
   };
   const applyCuts = () => {
     setBudgets((b) => ({ ...b, ...Object.fromEntries(plan.cuts.map((c) => [c.category, c.newAmount])) }));
@@ -97,10 +98,10 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
       {note && <div className="success">{note}</div>}
 
       <div className="grid4">
-        <div className="card stat"><span className="muted">Monthly income</span><b>{inr(base.income)}</b><span className="muted small">{SRC[base.incomeSource]}</span></div>
-        <div className="card stat"><span className="muted">Typical monthly spend</span><b className="neg">{inr(base.spend)}</b><span className="muted small">last 90 days, one-offs excluded</span></div>
+        <div className="card stat"><span className="muted">Monthly income</span><b>{inr(base.income)}</b></div>
+        <div className="card stat"><span className="muted">Typical monthly spend</span><b className="neg">{inr(base.spend)}</b></div>
         <div className="card stat"><span className="muted">Monthly surplus</span><b className={base.surplus >= 0 ? "pos" : "neg"}>{inr(base.surplus)}</b></div>
-        <div className="card stat"><span className="muted">Needed for goals / month</span><b>{inr(plan.required)}</b><span className="muted small">{goals.length} goal(s)</span></div>
+        <div className="card stat"><span className="muted">Needed for goals / month</span><b>{inr(plan.required)}</b></div>
       </div>
 
       <div className="card">
@@ -124,7 +125,6 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
               )}
             </>
           )}
-          <p className="muted small">Estimates, not guarantees.</p>
         </div>
       )}
 
@@ -132,7 +132,7 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
         {plan.items.map((g) => (
           <div key={g.id} className={g.done ? "card goal-won" : "card"}>
             <div className="row between">
-              <h3 style={{ margin: 0 }}>{g.done ? "🏆 " : ""}{g.name} <span className="pill gray">{g.type}</span></h3>
+              <h3 className="row" style={{ margin: 0 }}>{g.done && <Icon name="trophy" size={18} />}{g.name} <span className="pill gray">{g.type}</span></h3>
               <button className="link" onClick={() => window.confirm(`Delete goal "${g.name}"?`) && setGoals(goals.filter((x) => x.id !== g.id))}>Delete</button>
             </div>
             <div className="bar" style={{ margin: "12px 0 6px" }}><div className="fill" style={{ width: `${g.progress}%` }} /></div>
@@ -142,12 +142,7 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
                 <span className="pos">Goal reached{g.reachedAt ? ` on ${g.reachedAt}` : ""}. Well done!</span>
                 <button className="link" onClick={() => celebrate({ ...g, coupon: coupons.find((c) => c.source === `goal:${g.id}`) })}>Celebrate again</button>
               </div>
-            ) : (
-              <p className="muted small">
-                {g.pastDue ? "Target date has passed. " : `${g.months} month(s) to ${g.targetDate}. `}
-                Needs about <b>{inr(g.required)}</b> per month.
-              </p>
-            )}
+            ) : null}
             {!g.done && (
               <div className="row">
                 <input type="number" min="0" placeholder="Amount saved" value={add[g.id] || ""} onChange={(e) => setAdd({ ...add, [g.id]: e.target.value })} style={{ width: 130 }} />
@@ -168,7 +163,7 @@ export default function Goals({ txns, profile, goals, setGoals, budgets, setBudg
             {PRESETS.map((p) => <option key={p}>{p}</option>)}
           </select>
         </label>
-        <label>Goal name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Royal Enfield" /></label>
+        <label>Goal name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label>Target amount (₹)<input type="number" min="1" value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })} /></label>
         <label>Already saved (₹)<input type="number" min="0" value={f.saved} onChange={(e) => setF({ ...f, saved: e.target.value })} /></label>
         <label>Buy by<input type="date" min={addDaysISO(todayISO(), 1)} value={f.targetDate} onChange={(e) => setF({ ...f, targetDate: e.target.value })} /></label>

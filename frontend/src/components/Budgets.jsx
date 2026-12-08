@@ -43,7 +43,6 @@ export default function Budgets({ txns, budgets, profile, setPage }) {
           </div>
         </div>
         {base.income > 0 ? <MoneyBar {...bar} /> : <p className="muted">Set income in Profile.</p>}
-        <p className="muted small">Needs = Bills, Health, Food</p>
       </div>
 
       <div className={risky.length ? "card warn-card" : "card ok-card"}>
