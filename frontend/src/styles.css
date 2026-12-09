@@ -287,3 +287,12 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .split-table td:first-child { display: flex; align-items: center; gap: 8px; }
 .split-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
 .split-table td:not(:first-child), .split-table th:not(:first-child) { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Wordmark: Bungee display font, "UP" set as an accent tile */
+.logo { font-family: "Bungee", "Plus Jakarta Sans Variable", sans-serif; font-weight: 400; letter-spacing: .04em; line-height: 1; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--text); text-shadow: none; }
+.brand.logo { font-size: 22px; }
+.logo-up { background: var(--accent); color: var(--on-accent); padding: .12em .32em .08em; border-radius: .22em; transform: rotate(-4deg); box-shadow: 0 0 14px var(--glow-line); }
+h1.logo { margin: 0 0 14px; }
+.logo-lg { font-size: 54px; }
+:root[data-theme="dark"] .brand.logo { text-shadow: none; }
+@media (max-width: 800px) { .brand { display: block; } .brand.logo { font-size: 18px; } .logo-lg { font-size: 40px; } }

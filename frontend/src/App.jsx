@@ -129,7 +129,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topnav">
-        <div className="brand">₹ Spend Copilot</div>
+        <div className="brand logo" aria-label="Bucked Up">BUCKED<span className="logo-up">UP</span></div>
         <nav className="nav-links" aria-label="Main">
           {NAV.map((n) => (
             <button key={n.id} className={page === n.id ? "nav active" : "nav"} onClick={() => setPage(n.id)}>

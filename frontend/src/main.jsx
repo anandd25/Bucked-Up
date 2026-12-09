@@ -5,6 +5,7 @@ import { ThemeProvider } from "./lib/theme.jsx";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/jetbrains-mono";
+import "@fontsource/bungee";
 import "./styles.css";
 
 // Spotlight effect: cards glow under the cursor (position passed to CSS as --mx / --my).
