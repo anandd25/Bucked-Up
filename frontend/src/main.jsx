@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { ThemeProvider } from "./lib/theme.jsx";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/plus-jakarta-sans";
@@ -19,6 +20,8 @@ document.addEventListener("pointermove", (e) => {
 
 createRoot(document.getElementById("root")).render(
   <ThemeProvider>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </ThemeProvider>
 );

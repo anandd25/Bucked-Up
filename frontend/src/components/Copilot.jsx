@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../lib/icons.jsx";
 import { api } from "../lib/api.js";
 
-const stepText = (s) => `${s.agent}: ${s.step}${s.detail ? ` (${s.detail})` : ""}`;
+const stepText = (s) => (s && typeof s === "object" ? `${s.agent ?? ""}: ${s.step ?? ""}${s.detail ? ` (${s.detail})` : ""}` : String(s ?? ""));
+const asText = (v, fallback) => (typeof v === "string" && v.trim() ? v : v == null || v === "" ? fallback : typeof v === "object" ? JSON.stringify(v) : String(v));
 
 /**
  * Chat with the backend orchestrator. The server answers with numbers it computed itself and, when a change is useful,
@@ -25,9 +26,18 @@ export default function Copilot({ refreshAll }) {
     setBusy(true);
     try {
       const res = await api.chat(t);
-      setMsgs((m) => [...m, { role: "ai", text: res.reply, trace: (res.steps || []).map(stepText), proposals: (res.proposals || []).filter((p) => p.status === "pending") }]);
+      if (!res || typeof res !== "object") throw new Error("The server sent an empty reply. Check that VITE_API_URL points to the backend, not this website.");
+      setMsgs((m) => [
+        ...m,
+        {
+          role: "ai",
+          text: asText(res.reply, "The copilot returned no text. Please try again."),
+          trace: Array.isArray(res.steps) ? res.steps.map(stepText) : [],
+          proposals: Array.isArray(res.proposals) ? res.proposals.filter((p) => p && p.id && p.status === "pending") : [],
+        },
+      ]);
     } catch (e) {
-      setMsgs((m) => [...m, { role: "ai", text: e.message }]);
+      setMsgs((m) => [...m, { role: "ai", text: asText(e?.message, "Something went wrong. Please try again.") }]);
     } finally {
       setBusy(false);
     }
@@ -39,11 +49,11 @@ export default function Copilot({ refreshAll }) {
     try {
       const res = approve ? await api.approveProposal(proposal.id) : await api.rejectProposal(proposal.id);
       if (!approve) note = "Cancelled. No changes made.";
-      else if (res.status === "applied") note = `Done: ${proposal.reason}. Verified and saved.`;
+      else if (res?.status === "applied") note = `Done: ${asText(proposal.reason, "change applied")}. Verified and saved.`;
       else note = "I couldn't apply that change safely, so nothing was changed.";
       if (approve) await refreshAll();
     } catch (e) {
-      note = e.message;
+      note = asText(e?.message, "Something went wrong. Please try again.");
     }
     setMsgs((m) =>
       m.map((x, i) => (i === msgIdx ? { ...x, proposals: x.proposals.filter((p) => p.id !== proposal.id) } : x)).concat({ role: "ai", text: note })
@@ -56,7 +66,7 @@ export default function Copilot({ refreshAll }) {
       <div className="chat-log">
         {msgs.map((m, i) => (
           <div key={i} className={m.role === "user" ? "bubble user" : "bubble ai"}>
-            <div style={{ whiteSpace: "pre-wrap" }}>{m.text}</div>
+            <div style={{ whiteSpace: "pre-wrap" }}>{asText(m.text, "")}</div>
             {m.trace?.length > 0 && (
               <details className="trace">
                 <summary>Agent steps</summary>
@@ -65,7 +75,7 @@ export default function Copilot({ refreshAll }) {
             )}
             {m.proposals?.map((p) => (
               <div key={p.id} className="approve">
-                <b>Approval needed:</b> {p.reason}
+                <b>Approval needed:</b> {asText(p.reason, p.type)}
                 <div className="row">
                   <button className="btn primary" disabled={busy} onClick={() => decide(i, p, true)}>Approve</button>
                   <button className="btn ghost" disabled={busy} onClick={() => decide(i, p, false)}>Reject</button>

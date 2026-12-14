@@ -5,6 +5,7 @@ import Summary from "./components/Summary.jsx";
 import ImportStatement from "./components/ImportStatement.jsx";
 import TransactionTable from "./components/TransactionTable.jsx";
 import Copilot from "./components/Copilot.jsx";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import Subscriptions from "./components/Subscriptions.jsx";
 import Budgets from "./components/Budgets.jsx";
 import Alerts from "./components/Alerts.jsx";
@@ -297,7 +298,9 @@ function Main({ session, onLogout }) {
           <b className="row"><Icon name="sparkles" size={18} /> AI Copilot</b>
           <button className="link" onClick={() => setCopilotOpen(false)} aria-label="Close copilot"><Icon name="close" size={20} /></button>
         </div>
-        <Copilot {...ctx} />
+        <ErrorBoundary inline title="The copilot hit an error">
+          <Copilot {...ctx} />
+        </ErrorBoundary>
       </aside>
       {celebration && <Celebration goal={celebration} onClose={() => setCelebration(null)} onViewCoupons={() => { setCelebration(null); setPage("coupons"); }} />}
       <Toasts items={toasts} onDismiss={dismissToast} />
