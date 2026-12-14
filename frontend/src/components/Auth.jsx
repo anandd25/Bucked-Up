@@ -1,15 +1,17 @@
 import React, { useState } from "react";
 import { ThemeToggle } from "../lib/theme.jsx";
 
-// UI only. Real auth (hashed passwords, JWT/session cookies, MFA) belongs to the backend.
-export default function Auth({ onAuth }) {
+export default function Auth({ onSignIn, onSignUp, devMode }) {
   const [mode, setMode] = useState("login");
   const [f, setF] = useState({ name: "", email: "", password: "", confirm: "" });
   const [err, setErr] = useState("");
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
+    setInfo("");
     if (!/^\S+@\S+\.\S+$/.test(f.email)) return setErr("Enter a valid email.");
     if (f.password.length < 8) return setErr("Password must be at least 8 characters.");
     if (mode === "register") {
@@ -17,7 +19,21 @@ export default function Auth({ onAuth }) {
       if (f.password !== f.confirm) return setErr("Passwords do not match.");
     }
     setErr("");
-    onAuth({ email: f.email, name: f.name || f.email.split("@")[0] });
+    setBusy(true);
+    try {
+      if (mode === "login") await onSignIn({ email: f.email.trim(), password: f.password });
+      else {
+        const r = await onSignUp({ name: f.name.trim(), email: f.email.trim(), password: f.password });
+        if (r?.needsConfirm) {
+          setMode("login");
+          setInfo("Account created. Check your email to confirm it, then log in.");
+        }
+      }
+    } catch (ex) {
+      setErr(ex.message || "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -45,8 +61,9 @@ export default function Auth({ onAuth }) {
           <label>Confirm password<input type="password" value={f.confirm} onChange={set("confirm")} autoComplete="new-password" /></label>
         )}
         {err && <div className="error">{err}</div>}
-        <button className="btn primary" type="submit">{mode === "login" ? "Login" : "Create account"}</button>
-        <p className="muted small">Demo: any email, 8+ character password.</p>
+        {info && <div className="success">{info}</div>}
+        <button className="btn primary" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Login" : "Create account"}</button>
+        {devMode && <p className="muted small">Dev mode: Supabase keys are not set, so any email and an 8+ character password signs in locally.</p>}
       </form>
     </div>
   );

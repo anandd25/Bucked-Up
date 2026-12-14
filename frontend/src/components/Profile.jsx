@@ -24,7 +24,7 @@ export default function Profile({ profile, setProfile, budgets, setBudgets }) {
       <div className="card form-grid">
         <h3>Profile</h3>
         <label>Name<input value={p.name} onChange={set("name")} /></label>
-        <label>Email<input type="email" value={p.email} onChange={set("email")} /></label>
+        <label>Email<input type="email" value={p.email} readOnly title="Your login email" /></label>
         <label>Phone<input value={p.phone} onChange={set("phone")} /></label>
         <label>Address<input value={p.address} onChange={set("address")} /></label>
         <label>City<input value={p.city} onChange={set("city")} /></label>

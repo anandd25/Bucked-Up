@@ -65,6 +65,17 @@ class RecurringIn(BaseModel):
     remind_enabled: bool = True
 
 
+class RecurringPatch(BaseModel):
+    """Reminder settings the user can change on an existing bill."""
+    remind_days_before: int | None = Field(None, ge=0, le=30)
+    remind_channel: Literal["in_app", "email", "sms", "push"] | None = None
+    remind_enabled: bool | None = None
+
+
+class MarkDuplicatesIn(BaseModel):
+    txn_ids: list[str] = Field(min_length=1, max_length=200)
+
+
 class ProfileIn(BaseModel):
     name: str = Field("", max_length=80)
     monthly_income: Money = Field(Decimal(0), ge=0)

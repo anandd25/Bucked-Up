@@ -1,0 +1,40 @@
+# Render Blueprint: deploys the FastAPI backend from ./backend using its Dockerfile.
+# Secrets are marked sync: false, so Render asks you for them in the dashboard. They are never stored in git.
+services:
+  - type: web
+    name: bucked-up-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: AUTH_MODE
+        value: supabase
+      - key: LOG_LEVEL
+        value: INFO
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: CORS_ORIGINS
+        sync: false          # e.g. https://your-app.vercel.app,http://localhost:5173
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: PINECONE_API_KEY
+        sync: false
+      - key: PINECONE_INDEX
+        value: bucked-up-memory
+      - key: PINECONE_CLOUD
+        value: aws
+      - key: PINECONE_REGION
+        value: us-east-1
+      - key: REDIS_URL
+        sync: false          # optional: leave empty to use the in-memory cache

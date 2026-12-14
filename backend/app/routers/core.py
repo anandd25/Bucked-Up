@@ -9,7 +9,7 @@ from app.core.errors import AppError, bad_request
 from app.core.security import AuthUser, current_user, rate_limited
 from app.core.serialize import api_safe
 from app.deps import Services, svc
-from app.domain.models import CategoryCorrectionIn, ProfileIn
+from app.domain.models import CategoryCorrectionIn, MarkDuplicatesIn, ProfileIn
 
 system = APIRouter(tags=["system"])
 router = APIRouter(prefix="/api/v1")
@@ -86,6 +86,12 @@ def upload_statement(file: UploadFile = File(...), idempotency_key: str | None =
     return _idempotent(s, user, "import", idempotency_key, lambda: s.ledger.stage_import(user.id, name, content))
 
 
+@router.get("/imports")
+def list_imports(user: AuthUser = Depends(current_user), s: Services = Depends(svc)):
+    rows = s.c.repo.select("imports", user.id, {"status": "approved"}, order="created_at", desc=True, limit=50)
+    return api_safe([{k: r.get(k) for k in ("id", "file_name", "added", "skipped", "created_at")} for r in rows])
+
+
 @router.get("/imports/{import_id}")
 def get_import(import_id: str, user: AuthUser = Depends(current_user), s: Services = Depends(svc)):
     imp = s.c.repo.get("imports", user.id, import_id)
@@ -115,6 +121,12 @@ def list_transactions(q: str | None = Query(None, max_length=60), category: str 
                       offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
                       user: AuthUser = Depends(current_user), s: Services = Depends(svc)):
     return api_safe(s.ledger.page(user.id, q=q, category=category, direction=direction, start=start, end=end, status=status, offset=offset, limit=limit))
+
+
+@router.post("/transactions/mark-duplicates")
+def mark_duplicates(body: MarkDuplicatesIn, user: AuthUser = Depends(current_user), s: Services = Depends(svc)):
+    """The user flags extra copies of a payment as duplicates. They stop counting in totals."""
+    return {"marked": s.ledger.mark_duplicates(user.id, body.txn_ids)}
 
 
 @router.patch("/transactions/{txn_id}/category")

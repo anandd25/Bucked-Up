@@ -152,12 +152,12 @@ These are estimates from the user's own history and are labelled so.
 |---|---|
 | Health (no auth, at the root, not under `/api/v1`) | `GET /healthz`, `GET /readyz` (shows which backends are active) |
 | Profile | `GET /me`, `PUT /me`, `DELETE /me/data` |
-| Imports | `POST /imports`, `GET /imports/{id}`, `POST /imports/{id}/approve`, `POST /imports/{id}/discard` |
-| Transactions | `GET /transactions` (filters: q, category, direction, status, start, end), `PATCH /transactions/{id}/category` |
+| Imports | `GET /imports` (approved history), `POST /imports`, `GET /imports/{id}`, `POST /imports/{id}/approve`, `POST /imports/{id}/discard` |
+| Transactions | `GET /transactions` (filters: q, category, direction, status, start, end), `PATCH /transactions/{id}/category`, `POST /transactions/mark-duplicates` |
 | Analytics | `GET /analytics/summary`, `/unusual`, `/duplicates`, `/recurring`, `/forecast`, `/health`; `POST /analytics/what-if` |
 | Budgets | `GET /budgets`, `PUT /budgets/{category}` |
 | Goals | `GET/POST /goals`, `GET /goals/plan`, `POST /goals/plan/propose-cuts`, `POST /goals/{id}/contributions`, `DELETE /goals/{id}` |
-| Recurring bills | `GET/POST /recurring`, `POST /recurring/{id}/paid`, `DELETE /recurring/{id}` |
+| Recurring bills | `GET/POST /recurring`, `PATCH /recurring/{id}` (reminder settings), `POST /recurring/{id}/paid`, `DELETE /recurring/{id}` |
 | Alerts | `GET /alerts`, `POST /alerts/{id}/dismiss`, `POST /alerts/{id}/restore` |
 | Copilot | `POST /copilot/chat` with `{"message": "..."}` |
 | Proposals | `GET /proposals`, `POST /proposals/{id}/approve`, `POST /proposals/{id}/reject` |

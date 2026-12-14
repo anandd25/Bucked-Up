@@ -37,7 +37,7 @@ export default function TransactionTable({ txns, setTxns, learnCategory, rules, 
   const save = (t) => {
     if (edit.to === t.category) return setEdit(null);
     const ids = edit.applyAll ? txns.filter((x) => x.merchant === t.merchant).map((x) => x.id) : [t.id];
-    learnCategory({ ids, merchant: t.merchant, from: t.category, to: edit.to });
+    learnCategory({ ids, merchant: t.merchant, from: t.category, to: edit.to, applyAll: edit.applyAll });
     setNote(`${t.merchant} → ${edit.to} (${ids.length}). Learned.`);
     setEdit(null);
   };

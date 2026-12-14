@@ -9,7 +9,7 @@ from app.core.security import AuthUser, current_user, rate_limited
 from app.core.serialize import api_safe
 from app.deps import Services, svc
 from app.domain import analysis, forecast as fc
-from app.domain.models import BudgetIn, ContributionIn, CopilotIn, GoalIn, Period, RecurringIn, ScenarioIn
+from app.domain.models import BudgetIn, ContributionIn, CopilotIn, GoalIn, Period, RecurringIn, RecurringPatch, ScenarioIn
 
 router = APIRouter(prefix="/api/v1")
 
@@ -123,6 +123,11 @@ def add_recurring(body: RecurringIn, user: AuthUser = Depends(current_user), s: 
 @router.post("/recurring/{item_id}/paid")
 def mark_paid(item_id: str, user: AuthUser = Depends(current_user), s: Services = Depends(svc)):
     return api_safe(s.planning.mark_paid(user.id, item_id))
+
+
+@router.patch("/recurring/{item_id}")
+def update_reminder(item_id: str, body: RecurringPatch, user: AuthUser = Depends(current_user), s: Services = Depends(svc)):
+    return api_safe(s.planning.update_reminder(user.id, item_id, body.model_dump()))
 
 
 @router.delete("/recurring/{item_id}", status_code=204)

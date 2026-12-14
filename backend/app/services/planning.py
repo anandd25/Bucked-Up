@@ -100,6 +100,17 @@ class Planning:
         self.c.cache.bump(user_id)
         return row
 
+    def update_reminder(self, user_id: str, item_id: str, patch: dict) -> dict:
+        patch = {k: v for k, v in patch.items() if v is not None}
+        if not self.c.repo.get("recurring_items", user_id, item_id):
+            raise not_found("recurring item")
+        if not patch:
+            return self.c.repo.get("recurring_items", user_id, item_id)
+        row = self.c.repo.update("recurring_items", user_id, {"id": item_id}, patch)[0]
+        self.audit.log(user_id, "user", "recurring.reminder_changed", "recurring", item_id, patch)
+        self.c.cache.bump(user_id)
+        return row
+
     def delete_recurring(self, user_id: str, item_id: str) -> None:
         if not self.c.repo.delete("recurring_items", user_id, {"id": item_id}):
             raise not_found("recurring item")

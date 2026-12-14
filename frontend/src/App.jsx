@@ -15,15 +15,18 @@ import { BADGES, earnedIds, levelFor } from "./lib/rewards.js";
 import Coupons from "./components/Coupons.jsx";
 import { Icon } from "./lib/icons.jsx";
 import { ThemeToggle } from "./lib/theme.jsx";
-import { addDaysISO, todayISO } from "./lib/finance.js";
+import { addDaysISO, getRemind, todayISO } from "./lib/finance.js";
 import { BADGE_COUPONS, COUPON_VALID_DAYS, makeCode } from "./lib/coupons.js";
-import { emptyProfile, seedBudgets, seedGoals, seedSubscriptions, seedTransactions } from "./data/mock.js";
+import { emptyProfile } from "./data/mock.js";
+import { api, toGoal, toImport, toProfile, toSub, toTxn } from "./lib/api.js";
+import { useSession } from "./lib/session.js";
 
-const KEY = "upi-copilot-state-v2";
+// Only things the backend does not store live in the browser, and they are kept per user.
+const localKeyFor = (userId) => `bucked-up-local-v3:${userId}`;
 
-function load() {
+function readLocal(userId) {
   try {
-    return JSON.parse(localStorage.getItem(KEY));
+    return JSON.parse(localStorage.getItem(localKeyFor(userId)));
   } catch {
     return null;
   }
@@ -41,21 +44,42 @@ const NAV = [
   { id: "profile", label: "Profile", icon: "user" },
 ];
 
+const resolve = (next, current) => (typeof next === "function" ? next(current) : next);
+
+function Status({ children }) {
+  return (
+    <div className="auth-wrap">
+      <div className="card auth-card">{children}</div>
+    </div>
+  );
+}
+
 export default function App() {
-  const saved = load();
-  const [session, setSession] = useState(saved?.session ?? null);
-  const [profile, setProfile] = useState(saved?.profile ?? emptyProfile);
-  const [txns, setTxns] = useState(saved?.txns ?? seedTransactions);
-  const [subs, setSubs] = useState(saved?.subs ?? seedSubscriptions);
-  const [budgets, setBudgets] = useState(saved?.budgets ?? seedBudgets);
-  const [imports, setImports] = useState(saved?.imports ?? []);
-  // Learned categorisation: user corrections become rules the agents apply to future data.
-  const [rules, setRules] = useState(saved?.rules ?? []);
-  const [corrections, setCorrections] = useState(saved?.corrections ?? []);
-  const [dismissed, setDismissed] = useState(saved?.dismissed ?? []);
-  const [goals, setGoals] = useState(saved?.goals ?? seedGoals);
-  const [badges, setBadges] = useState(saved?.badges ?? {}); // { badgeId: dateUnlocked }
-  const [coupons, setCoupons] = useState(saved?.coupons ?? []);
+  const { session, loading, signIn, signUp, signOut, devMode } = useSession();
+  if (loading) return <Status><p className="muted">Loading…</p></Status>;
+  if (!session) return <Auth onSignIn={signIn} onSignUp={signUp} devMode={devMode} />;
+  return <Main key={session.userId} session={session} onLogout={signOut} />;
+}
+
+function Main({ session, onLogout }) {
+  const local = readLocal(session.userId);
+
+  // Server data (source of truth is the backend / Supabase)
+  const [profile, setProfile] = useState({ ...emptyProfile, ...(local?.extras ?? {}), name: session.name, email: session.email });
+  const [txns, setTxns] = useState([]);
+  const [subs, setSubs] = useState([]);
+  const [budgets, setBudgets] = useState({});
+  const [goals, setGoals] = useState([]);
+  const [imports, setImports] = useState([]);
+  const [load, setLoad] = useState({ status: "loading", error: "" });
+
+  // Browser-only extras
+  const [rules, setRules] = useState(local?.rules ?? []);
+  const [corrections, setCorrections] = useState(local?.corrections ?? []);
+  const [dismissed, setDismissed] = useState(local?.dismissed ?? []);
+  const [badges, setBadges] = useState(local?.badges ?? {}); // { badgeId: dateUnlocked }
+  const [coupons, setCoupons] = useState(local?.coupons ?? []);
+
   const [celebration, setCelebration] = useState(null);
   const [toasts, setToasts] = useState([]);
   const [page, setPage] = useState("summary");
@@ -68,6 +92,122 @@ export default function App() {
     setTimeout(() => dismissToast(id), 6000);
   };
 
+  // ---------------------------------------------------------------- loading from the backend
+  const reload = {
+    txns: async () => setTxns((await api.transactions()).map(toTxn)),
+    budgets: async () => setBudgets(Object.fromEntries((await api.budgets()).rows.map((r) => [r.category, Number(r.limit)]))),
+    goals: async () => setGoals((await api.goals()).map(toGoal)),
+    subs: async () => setSubs((await api.recurring()).map(toSub)),
+    imports: async () => setImports((await api.imports()).map(toImport)),
+    profile: async () => {
+      const m = await api.me();
+      setProfile((p) => ({ ...p, ...toProfile(m.profile), name: m.profile.name || p.name }));
+    },
+  };
+  const loadAll = async () => {
+    setLoad({ status: "loading", error: "" });
+    try {
+      await Promise.all(Object.values(reload).map((f) => f()));
+      setLoad({ status: "ready", error: "" });
+    } catch (e) {
+      setLoad({ status: "error", error: e.message });
+    }
+  };
+  const refreshAll = () => Promise.all(Object.values(reload).map((f) => f().catch(() => {})));
+  useEffect(() => {
+    loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const { phone, address, city, pincode } = profile;
+    localStorage.setItem(
+      localKeyFor(session.userId),
+      JSON.stringify({ rules, corrections, dismissed, badges, coupons, extras: { phone, address, city, pincode } })
+    );
+  }, [session.userId, rules, corrections, dismissed, badges, coupons, profile]);
+
+  /** Save to the backend, tell the user if it failed, then re-read the server's version so the screen never drifts from the database. */
+  const run = async (fn, after) => {
+    try {
+      await fn();
+    } catch (e) {
+      toast("close", "Couldn't save that", e.message);
+    }
+    try {
+      await after?.();
+    } catch {
+      /* the next load will show the real state */
+    }
+  };
+
+  // Components keep calling the same setters as before; each one now writes through to the backend.
+  const saveBudgets = (next) => {
+    const value = resolve(next, budgets);
+    const changes = Object.entries(value).filter(([c, v]) => Number(v || 0) !== Number(budgets[c] || 0));
+    setBudgets(value);
+    if (changes.length) run(async () => { for (const [c, v] of changes) await api.setBudget(c, Number(v) || 0); }, reload.budgets);
+  };
+
+  const saveProfile = (next) => {
+    const p = resolve(next, profile);
+    const changed = ["name", "monthlyIncome", "savingsGoal", "alertThreshold"].some((k) => p[k] !== profile[k]);
+    setProfile(p);
+    if (changed)
+      run(() => api.saveProfile({ name: p.name, monthly_income: p.monthlyIncome, savings_goal: p.savingsGoal, alert_threshold: p.alertThreshold }), reload.profile);
+  };
+
+  const saveGoals = (next) => {
+    const value = resolve(next, goals);
+    const old = new Map(goals.map((g) => [g.id, g]));
+    const keep = new Set(value.map((g) => g.id));
+    setGoals(value);
+    run(async () => {
+      for (const g of goals) if (!keep.has(g.id)) await api.deleteGoal(g.id);
+      for (const g of value) {
+        const o = old.get(g.id);
+        if (!o) await api.addGoal(g);
+        else if (g.saved > o.saved) await api.contribute(g.id, g.saved - o.saved);
+      }
+    }, reload.goals);
+  };
+
+  const saveSubs = (next) => {
+    const value = resolve(next, subs);
+    const old = new Map(subs.map((s) => [s.id, s]));
+    const keep = new Set(value.map((s) => s.id));
+    setSubs(value);
+    run(async () => {
+      for (const s of subs) if (!keep.has(s.id)) await api.deleteRecurring(s.id);
+      for (const s of value) {
+        const o = old.get(s.id);
+        if (!o) await api.addRecurring(s);
+        else if (s.nextDue !== o.nextDue) await api.markPaid(s.id); // the user says they paid it; no money moves
+        else if (JSON.stringify(getRemind(s)) !== JSON.stringify(getRemind(o))) await api.setReminder(s.id, getRemind(s));
+      }
+    }, reload.subs);
+  };
+
+  // Only "mark as duplicate" changes transactions from the UI; imports and corrections have their own calls.
+  const saveTxns = (next) => {
+    const value = resolve(next, txns);
+    const was = new Map(txns.map((t) => [t.id, t.status]));
+    const newlyDup = value.filter((t) => t.status === "duplicate" && was.get(t.id) !== "duplicate").map((t) => t.id);
+    setTxns(value);
+    if (newlyDup.length) run(() => api.markDuplicates(newlyDup), reload.txns);
+  };
+
+  /** Record a user category change: update rows, remember it, and let the backend learn a merchant rule. */
+  const learnCategory = ({ ids, merchant, from, to, applyAll = true }) => {
+    setTxns((all) =>
+      all.map((t) => (ids.includes(t.id) ? { ...t, category: to, categorySource: "user", status: t.status === "needs_review" ? "ok" : t.status } : t))
+    );
+    const pattern = merchant.toLowerCase();
+    setRules((r) => [...r.filter((x) => x.pattern !== pattern), { pattern, category: to, updatedAt: new Date().toISOString() }]);
+    setCorrections((c) => [{ id: `c${Date.now()}`, merchant, from, to, count: ids.length, at: new Date().toISOString() }, ...c]);
+    run(() => api.correctCategory(ids[0], to, applyAll), reload.txns);
+  };
+
   /** Issue one coupon per source (e.g. "goal:g1", "badge:hat_trick"). Returns the coupon, or null if already issued. */
   const issueCoupon = (source, template) => {
     if (coupons.some((c) => c.source === source)) return null;
@@ -77,13 +217,9 @@ export default function App() {
     return c;
   };
 
+  // Unlock badges as soon as their condition becomes true, and announce each one once (after real data has loaded).
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify({ session, profile, txns, subs, budgets, imports, rules, corrections, dismissed, goals, badges, coupons }));
-  }, [session, profile, txns, subs, budgets, imports, rules, corrections, dismissed, goals, badges, coupons]);
-
-  // Unlock badges as soon as their condition becomes true, and announce each one once.
-  useEffect(() => {
-    if (!session) return;
+    if (load.status !== "ready") return;
     const fresh = earnedIds({ goals, txns, budgets, imports, subs, corrections }).filter((id) => !badges[id]);
     if (!fresh.length) return;
     const today = todayISO();
@@ -94,36 +230,30 @@ export default function App() {
       toast(b.icon, `Badge unlocked: ${b.title}`, `${b.desc} (+${b.points} points)${reward ? `. You also won a coupon: ${reward.offer}` : ""}`);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, goals, txns, budgets, imports, subs, corrections, badges]);
+  }, [load.status, goals, txns, budgets, imports, subs, corrections, badges]);
 
-  if (!session)
+  if (load.status === "loading") return <Status><p className="muted">Loading your data…</p></Status>;
+  if (load.status === "error")
     return (
-      <Auth
-        onAuth={(s) => {
-          setSession(s);
-          setProfile((p) => ({ ...p, name: p.name || s.name, email: s.email }));
-        }}
-      />
+      <Status>
+        <h3>Couldn't load your data</h3>
+        <div className="error">{load.error}</div>
+        <div className="row">
+          <button className="btn primary" onClick={loadAll}>Try again</button>
+          <button className="btn ghost" onClick={onLogout}>Log out</button>
+        </div>
+      </Status>
     );
-
-  /** Record a user category change: update rows, store the correction, and learn a merchant rule. */
-  const learnCategory = ({ ids, merchant, from, to }) => {
-    setTxns((all) =>
-      all.map((t) => (ids.includes(t.id) ? { ...t, category: to, categorySource: "user", status: t.status === "needs_review" ? "ok" : t.status } : t))
-    );
-    const pattern = merchant.toLowerCase();
-    setRules((r) => [...r.filter((x) => x.pattern !== pattern), { pattern, category: to, updatedAt: new Date().toISOString() }]);
-    setCorrections((c) => [{ id: `c${Date.now()}`, merchant, from, to, count: ids.length, at: new Date().toISOString() }, ...c]);
-  };
 
   const level = levelFor(BADGES.filter((b) => badges[b.id]).reduce((s, b) => s + b.points, 0));
   const alertList = buildAlerts({ txns, budgets, subs, profile });
   const openAlerts = alertList.filter((a) => !dismissed.includes(a.id));
 
   const ctx = {
-    alertList, dismissed, setDismissed, goals, setGoals, badges, toast, celebrate: setCelebration, coupons, setCoupons, issueCoupon,
-    profile, setProfile, txns, setTxns, subs, setSubs, budgets, setBudgets,
-    imports, setImports, rules, setRules, corrections, setCorrections, learnCategory, setPage,
+    alertList, dismissed, setDismissed, goals, setGoals: saveGoals, badges, toast, celebrate: setCelebration, coupons, setCoupons, issueCoupon,
+    profile, setProfile: saveProfile, txns, setTxns: saveTxns, subs, setSubs: saveSubs, budgets, setBudgets: saveBudgets,
+    imports, rules, setRules, corrections, setCorrections, learnCategory, setPage,
+    refreshTxns: reload.txns, refreshImports: reload.imports, refreshAll,
   };
 
   return (
@@ -145,7 +275,7 @@ export default function App() {
         <div className="nav-right">
           <button className="chip" onClick={() => setPage("goals")} title="Rewards"><Icon name={level.icon} size={14} /> {level.name}</button>
           <ThemeToggle />
-          <button className="btn ghost" onClick={() => { setSession(null); setPage("summary"); setCopilotOpen(false); }} title={session.email}>Log out</button>
+          <button className="btn ghost" onClick={() => { setPage("summary"); setCopilotOpen(false); onLogout(); }} title={session.email}>Log out</button>
         </div>
       </header>
       <main className="main">
