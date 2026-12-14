@@ -24,11 +24,17 @@ export default function Copilot({ refreshAll }) {
   const send = async (text) => {
     const t = text.trim();
     if (!t || busy) return;
+    // The last few turns go along so follow-ups like "and travel?" or "why?" make sense. The welcome line is skipped.
+    const history = msgs
+      .slice(1)
+      .filter((m) => typeof m.text === "string" && m.text.trim() && !m.error)
+      .slice(-10)
+      .map((m) => ({ role: m.role === "user" ? "user" : "assistant", text: m.text.slice(0, 2000) }));
     setMsgs((m) => [...m, { role: "user", text: t }]);
     setInput("");
     setBusy(true);
     try {
-      const res = await api.chat(t);
+      const res = await api.chat(t, history);
       if (!res || typeof res !== "object") throw new Error("The server sent an empty reply. Check that VITE_API_URL points to the backend, not this website.");
       setMsgs((m) => [
         ...m,
@@ -40,7 +46,7 @@ export default function Copilot({ refreshAll }) {
         },
       ]);
     } catch (e) {
-      setMsgs((m) => [...m, { role: "ai", text: asText(e?.message, "Something went wrong. Please try again.") }]);
+      setMsgs((m) => [...m, { role: "ai", error: true, text: asText(e?.message, "Something went wrong. Please try again.") }]);
     } finally {
       setBusy(false);
     }

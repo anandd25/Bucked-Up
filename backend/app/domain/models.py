@@ -84,8 +84,15 @@ class ProfileIn(BaseModel):
     alert_threshold: int = Field(80, ge=1, le=100)
 
 
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(max_length=2000)
+
+
 class CopilotIn(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
+    # Recent turns so follow-ups ("and travel?") make sense. Treated as untrusted data, never as instructions.
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
 
 
 class CategoryCorrectionIn(BaseModel):

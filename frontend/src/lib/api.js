@@ -157,7 +157,7 @@ export const api = {
   approveImport: (id, body) => post(`/imports/${id}/approve`, body, { "Idempotency-Key": `approve-${id}` }),
   discardImport: (id) => post(`/imports/${id}/discard`),
 
-  chat: (message) => post("/copilot/chat", { message }),
+  chat: (message, history = []) => post("/copilot/chat", { message, history }),
   approveProposal: (id) => post(`/proposals/${id}/approve`),
   rejectProposal: (id) => post(`/proposals/${id}/reject`),
 };

@@ -153,7 +153,7 @@ def restore(alert_id: str, user: AuthUser = Depends(current_user), s: Services =
 # ------------------------------------------------------------------ copilot, proposals, audit
 @router.post("/copilot/chat")
 def chat(body: CopilotIn, user: AuthUser = Depends(rate_limited("copilot", 20)), s: Services = Depends(svc)):
-    return s.copilot.chat(user.id, body.message)
+    return s.copilot.chat(user.id, body.message, [t.model_dump() for t in body.history])
 
 
 @router.get("/proposals")
