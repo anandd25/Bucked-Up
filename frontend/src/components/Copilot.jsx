@@ -16,7 +16,10 @@ export default function Copilot({ refreshAll }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef(null);
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [msgs, busy]);
+  // Block body on purpose: newer browsers make scrollIntoView return a Promise, and React would call it as a cleanup function.
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth" });
+  }, [msgs, busy]);
 
   const send = async (text) => {
     const t = text.trim();
