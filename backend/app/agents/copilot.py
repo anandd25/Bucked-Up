@@ -31,7 +31,7 @@ from app.domain.fmt import inr
 from app.domain.models import ScenarioIn
 from app.domain.normalise import mask_pii, norm_key
 from app.infra.db import D
-from app.infra.llm import LLMUnavailable
+from app.infra.llm import NOT_CONFIGURED, LLMUnavailable
 from app.services.audit import Audit
 from app.services.ledger import Ledger
 from app.services.planning import Planning
@@ -600,6 +600,7 @@ class Copilot:
     def chat(self, user_id: str, message: str, history: list[dict] | None = None) -> dict:
         run_id = str(uuid.uuid4())
         t0 = time.perf_counter()
+        errors_before = getattr(self.c.llm, "error_count", 0)
         turns = [{"role": h["role"], "text": str(h["text"])[:2000]} for h in (history or [])[-12:] if h.get("role") in ("user", "assistant") and h.get("text")]
         final = self.graph.invoke({"user_id": user_id, "message": message, "history": turns, "steps": [], "retries": 0}, {"recursion_limit": 25})
         proposals = []
@@ -617,4 +618,18 @@ class Copilot:
                        {"intent": intent.intent if intent else "blocked", "proposals": [p["id"] for p in proposals], "mode": final.get("mode")})
         return {"run_id": run_id, "reply": final["reply"], "intent": intent.intent if intent else None, "mode": final.get("mode"),
                 "proposals": api_safe(proposals), "steps": final.get("steps", []), "facts": api_safe(final.get("facts", {})),
-                "results": api_safe((final.get("results") or [])[:MAX_RESULT_TABLES])}
+                "results": api_safe((final.get("results") or [])[:MAX_RESULT_TABLES]),
+                "llm": self._llm_report(errors_before, final)}
+
+    def _llm_report(self, errors_before: int, final: dict) -> dict:
+        """What the chat shows about Groq: off, failing (with the reason), or fine. A policy refusal never needs the LLM."""
+        llm = self.c.llm
+        if not llm.available:
+            return {"configured": False, "used": False, "issue": NOT_CONFIGURED}
+        used = str(final.get("mode") or "").startswith(("llm", "agentic"))
+        issue = None
+        if getattr(llm, "error_count", 0) > errors_before:
+            issue = getattr(llm, "last_error", None) or "Groq didn't respond."
+        elif not used and final.get("mode") != "policy" and any(st.get("step") == "fallback" for st in final.get("steps", [])):
+            issue = "Groq didn't respond, so this answer used rule-based mode."
+        return {"configured": True, "used": used, "issue": issue}

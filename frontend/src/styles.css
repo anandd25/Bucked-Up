@@ -122,6 +122,9 @@ tr.dim { opacity: .5; }
 .bubble.user { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
 .bubble.ai { align-self: flex-start; background: var(--panel2); }
 .trace { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.llm-warn { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; border: 1px solid var(--amber); border-radius: 8px; background: var(--amber-bg); color: var(--text); }
+.llm-warn b { color: var(--amber); }
+.bubble .llm-warn { margin: 8px 0 0; }
 .chat-results { margin-top: 10px; font-size: 13px; }
 .chat-results table { width: 100%; border-collapse: collapse; margin-top: 4px; }
 .chat-results td { padding: 5px 4px; border-top: 1px solid var(--line); vertical-align: top; }

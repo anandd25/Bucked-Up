@@ -23,14 +23,53 @@ class LLM(Protocol):
     def complete(self, system: str, user: str, *, json_mode: bool = False, max_tokens: int = 600) -> str: ...
 
 
+NOT_CONFIGURED = "Groq is not configured on the server (GROQ_API_KEY is empty), so the copilot is using rule-based mode."
+
+
+def describe_error(exc: Exception) -> str:
+    """A short, user-safe explanation of a Groq failure. Never includes keys or request content."""
+    status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+    name = type(exc).__name__
+    detail = ""
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict):
+        err = body.get("error", body)
+        detail = str(err.get("message", "")) if isinstance(err, dict) else str(err)
+    detail = re.sub(r"gsk_[A-Za-z0-9]+", "gsk_***", detail)[:140]
+    if isinstance(exc, CircuitOpenError):
+        return "Groq failed several times in a row, so it is paused for about 30 seconds."
+    if status == 401 or name == "AuthenticationError":
+        return "Groq rejected the API key (401). Check GROQ_API_KEY on the server."
+    if status == 403 or name == "PermissionDeniedError":
+        return "Groq refused access (403). The key may lack access to this model or the account is restricted."
+    if status == 429 or name == "RateLimitError":
+        return "Groq rate limit or quota reached (429). It will work again after the limit resets."
+    if status == 404 or name == "NotFoundError" or "decommission" in detail.lower():
+        return "Groq model not found or retired. Check GROQ_MODEL and GROQ_FALLBACK_MODEL." + (f" ({detail})" if detail else "")
+    if status == 400 or name == "BadRequestError":
+        return "Groq rejected the request (400)." + (f" {detail}" if detail else "")
+    if name in ("APITimeoutError", "Timeout", "ReadTimeout", "TimeoutException"):
+        return "Groq timed out. It may be slow right now."
+    if name in ("APIConnectionError", "ConnectError", "ConnectionError"):
+        return "Can't reach Groq from the server (network error)."
+    if status and int(status) >= 500:
+        return f"Groq is having problems on its side ({status})."
+    return f"Groq call failed ({name})."
+
+
 class NullLLM:
     """Used when no Groq key is configured: callers fall back to deterministic logic."""
 
     available = False
     supports_tools = False
+    error_count = 0
+    last_error: str | None = NOT_CONFIGURED
 
     def complete(self, system, user, *, json_mode=False, max_tokens=600):
         raise LLMUnavailable("LLM disabled")
+
+    def status(self) -> dict:
+        return {"configured": False, "ok": False, "issue": NOT_CONFIGURED}
 
 
 class GroqLLM:
@@ -43,6 +82,13 @@ class GroqLLM:
         self.client = Groq(api_key=api_key, timeout=timeout_s, max_retries=0)
         self.models = [m for m in (model, fallback_model) if m]
         self.breaker = CircuitBreaker("groq", threshold=4, reset_s=30)
+        # Health for the UI: the last failure (cleared by the next success) and a counter so callers can tell
+        # whether a failure happened during their own request.
+        self.error_count = 0
+        self.last_error: str | None = None
+
+    def status(self) -> dict:
+        return {"configured": True, "ok": self.last_error is None, "issue": self.last_error}
 
     def _one(self, model: str, system: str, user: str, json_mode: bool, max_tokens: int) -> str:
         kwargs: dict[str, Any] = dict(
@@ -73,14 +119,18 @@ class GroqLLM:
         last: Exception | None = None
         for model in self.models:
             try:
-                return retry(lambda m=model: self.breaker.call(lambda: call(m)), attempts=2, base_s=0.3)
+                out = retry(lambda m=model: self.breaker.call(lambda: call(m)), attempts=2, base_s=0.3)
+                self.last_error = None
+                return out
             except CircuitOpenError as exc:
                 last = exc
                 break
             except Exception as exc:  # noqa: BLE001
                 log.warning("llm model %s failed: %s", model, type(exc).__name__)
                 last = exc
-        raise LLMUnavailable(str(last))
+        self.error_count += 1
+        self.last_error = describe_error(last) if last else "Groq call failed."
+        raise LLMUnavailable(self.last_error)
 
 
 def parse_json(text: str) -> dict:

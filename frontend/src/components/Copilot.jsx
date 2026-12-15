@@ -52,7 +52,12 @@ export default function Copilot({ refreshAll }) {
   ]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  // Groq health as the server reports it: { configured, ok, issue }. Shown as a banner when the AI model is off or failing.
+  const [llm, setLlm] = useState(null);
   const end = useRef(null);
+  useEffect(() => {
+    api.copilotStatus().then((r) => setLlm(r?.llm || null)).catch(() => {});
+  }, []);
   // Block body on purpose: newer browsers make scrollIntoView return a Promise, and React would call it as a cleanup function.
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth" });
@@ -73,6 +78,8 @@ export default function Copilot({ refreshAll }) {
     try {
       const res = await api.chat(t, history);
       if (!res || typeof res !== "object") throw new Error("The server sent an empty reply. Check that VITE_API_URL points to the backend, not this website.");
+      const info = res.llm && typeof res.llm === "object" ? res.llm : null;
+      if (info) setLlm({ configured: !!info.configured, ok: !info.issue, issue: typeof info.issue === "string" ? info.issue : null });
       setMsgs((m) => [
         ...m,
         {
@@ -80,6 +87,8 @@ export default function Copilot({ refreshAll }) {
           text: asText(res.reply, "The copilot returned no text. Please try again."),
           trace: Array.isArray(res.steps) ? res.steps.map(stepText) : [],
           agents: Array.isArray(res.steps) ? agentsOf(res.steps) : [],
+          // per-answer note only when Groq is set up but failed on this message (the "not configured" case is the banner)
+          llmIssue: info?.configured && typeof info.issue === "string" ? info.issue : null,
           results: Array.isArray(res.results) ? res.results.filter((t) => t && Array.isArray(t.rows) && t.rows.length) : [],
           proposals: Array.isArray(res.proposals) ? res.proposals.filter((p) => p && p.id && p.status === "pending") : [],
         },
@@ -111,11 +120,21 @@ export default function Copilot({ refreshAll }) {
 
   return (
     <div className="chat">
+      {llm && (!llm.configured || llm.issue) && (
+        <div className="llm-warn" role="status">
+          <Icon name="bell" size={16} />
+          <div>
+            <b>{llm.configured ? "AI model issue" : "AI model off"}</b>
+            <div>{llm.issue || "Groq is not configured on the server."} Answers still work in rule-based mode, with the same verified numbers.</div>
+          </div>
+        </div>
+      )}
       <div className="chat-log">
         {msgs.map((m, i) => (
           <div key={i} className={m.role === "user" ? "bubble user" : "bubble ai"}>
             <div style={{ whiteSpace: "pre-wrap" }}>{asText(m.text, "")}</div>
             {m.results?.map((t, j) => <ResultTable key={j} table={t} />)}
+            {m.llmIssue && <div className="llm-warn"><b>Groq:</b> {m.llmIssue}</div>}
             {m.trace?.length > 0 && (
               <details className="trace">
                 <summary>{m.agents?.length ? `Agents: ${m.agents.join(" · ")}` : "Agent steps"}</summary>

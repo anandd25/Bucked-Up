@@ -123,6 +123,7 @@ export const api = {
   correctCategory: (id, category, applyToMerchant) => patch(`/transactions/${id}/category`, { category, apply_to_merchant: applyToMerchant }),
   markDuplicates: (ids) => post("/transactions/mark-duplicates", { txn_ids: ids }),
   aiCategorise: () => post("/transactions/ai-categorise"),
+  copilotStatus: () => get("/copilot/status"),
 
   budgets: () => get("/budgets"),
   setBudget: (category, limit) => put(`/budgets/${encodeURIComponent(category)}`, { limit_amount: limit }),

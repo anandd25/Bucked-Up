@@ -28,8 +28,16 @@ def readyz(request: Request):
     s: Services = svc(request)
     checks = {"storage": s.c.repo.ping(), "cache": s.c.cache.ping(), "vectors": s.c.vectors.ping()}
     ready = checks["storage"]  # cache, vectors and the LLM degrade gracefully, storage does not
+    llm = s.c.llm.status() if hasattr(s.c.llm, "status") else {"configured": bool(s.c.llm.available), "ok": True, "issue": None}
     return {"status": "ready" if ready else "degraded", "checks": checks, "backends": s.c.backends(),
-            "llm": "configured" if s.c.llm.available else "disabled (rule-based mode)"}
+            "llm": "configured" if s.c.llm.available else "disabled (rule-based mode)", "llm_issue": llm["issue"]}
+
+
+@router.get("/copilot/status")
+def copilot_status(user: AuthUser = Depends(current_user), s: Services = Depends(svc)):
+    """Lets the chat say up front whether the AI model is on, and what the last Groq problem was."""
+    llm = s.c.llm.status() if hasattr(s.c.llm, "status") else {"configured": bool(s.c.llm.available), "ok": True, "issue": None}
+    return {"llm": llm}
 
 
 # ------------------------------------------------------------------ profile / privacy
