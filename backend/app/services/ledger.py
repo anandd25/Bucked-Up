@@ -97,7 +97,9 @@ class Ledger:
             "debit": analysis.q2(sum((r["amount"] for r in fresh if r["direction"] == "debit"), Decimal(0))),
             "credit": analysis.q2(sum((r["amount"] for r in fresh if r["direction"] == "credit"), Decimal(0))),
             "suspect_duplicates": sum(1 for g in analysis.suspect_duplicates(fresh)),
-            "unusual": sum(1 for a in analysis.anomalies(combined) if a["txn"]["id"] in ids_new),
+            # only real outliers: "uncategorised" is a categorisation gap, not an unusual expense
+            "unusual": sum(1 for a in analysis.anomalies(combined) if a["txn"]["id"] in ids_new and a["type"] == "unusual"),
+            "uncategorised": sum(1 for r in rows if r["status"] != "duplicate" and r["category"] == "Other"),
             "recurring_merchants": len(analysis.recurring(combined, today)),
             "llm_used": any(r["category_source"] == "llm" for r in rows),
         }

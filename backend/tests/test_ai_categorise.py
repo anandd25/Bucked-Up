@@ -114,3 +114,30 @@ def test_copilot_can_run_the_ai_layer(client, container):
     assert r["proposals"] and r["proposals"][0]["type"] == "ai_recategorise" and r["results"]
     r2 = client.post(f"{B}/copilot/chat", json={"message": "categorise swiggy as entertainment"}, headers=auth(u)).json()
     assert r2["intent"] == "recategorise"
+
+
+# ---------------------------------------------------------------- issues seen on a real statement (815 rows)
+def test_office_canteen_and_vending_brands():
+    for m in ("HUNGERBOX", "Daalchini Technologies", "Chai Point", "Sodexo meal", "Pluxee"):
+        assert keyword_category(f"UPI/412398120001/P2M/{m}/YESB")[0] == "Food", m
+    # substring traps: these must NOT pick up the brand
+    assert keyword_category("MASTERCARD ANNUAL FEE") is None or keyword_category("MASTERCARD ANNUAL FEE")[0] != "Health"
+    assert keyword_category("CHEQUE BOUNCED CHARGES") is None or keyword_category("CHEQUE BOUNCED CHARGES")[0] != "Travel"
+
+
+def test_bank_masked_counterparty_is_not_used_as_the_merchant():
+    from app.domain.normalise import parse_upi
+    p = parse_upi("UPI/DR/412398120001/XXXXXXXXXXX/YESB/Payment")
+    assert p["merchant"] == "Unknown payee"
+    assert parse_upi("UPI/DR/412398120002/XXXXXX1234/SBIN/HUNGERBOX")["merchant"] == "Hungerbox"
+
+
+def test_uncategorised_rows_are_one_alert_and_not_counted_as_unusual(container):
+    from app.domain.alerts import build_alerts
+    from app.infra.db import D
+    txns = [{"id": f"t{i}", "txn_date": date(2026, 12, 1 + i % 10), "amount": D(100 + i), "direction": "debit", "merchant": f"Person {i}",
+             "category": "Other", "status": "needs_review"} for i in range(40)]
+    alerts = build_alerts(txns, {}, [], {}, date(2026, 12, 12))
+    unc = [a for a in alerts if a["id"].startswith("uncategorised:")]
+    assert len(unc) == 1 and "40 payments not categorised" in unc[0]["title"]
+    assert not any(a["id"].startswith("unexpected:") for a in alerts)

@@ -38,6 +38,29 @@ KEYWORDS: dict[str, list[str]] = {
     "Income": ["salary", "payroll", "interest", "refund", "cashback", "dividend", "reimbursement", "stipend", "bonus"],
 }
 
+# More Indian brands seen on real statements (office canteens, meal cards, QSR chains, apps). Merged into KEYWORDS below.
+MORE_BRANDS: dict[str, list[str]] = {
+    "Food": ["hungerbox", "daalchini", "chai point", "chaipoint", "sodexo", "pluxee", "eatfit", "freshmenu", "magicpin", "dineout",
+             "eazydiner", "haldirams", "bikanervala", "theobroma", "baskin", "amul", "mother dairy", "dunkin", "cafe coffee day", "ccd",
+             "barista", "tim hortons", "taco bell", "pizza hut", "behrouz", "faasos", "oven story", "biryani by kilo", "adyar ananda",
+             "saravana bhavan", "vasudev adiga", "rameshwaram cafe", "blue tokai", "chaayos", "wow momo", "box8", "licious", "freshtohome",
+             "country delight", "milkbasket", "jiomart grocery", "swiggy instamart", "zomato blinkit", "food court", "foodcourt",
+             "cafeteria", "vending"],
+    "Travel": ["bmrcl", "namma metro", "yulu", "bounce bike", "bounce share", "zoomcar", "abhibus", "confirmtkt", "railyatri", "parkplus", "blusmart",
+               "quick ride", "mmrcl", "irctc ipay", "ksrtc", "msrtc", "tsrtc", "apsrtc"],
+    "Shopping": ["zudio", "vijay sales", "reliance trends", "pantaloons", "uniqlo", "puma", "nike", "adidas", "bewakoof", "snitch",
+                 "souled store", "purplle", "mamaearth", "sugar cosmetics", "firstcry", "hamleys", "crossword", "max retail",
+                 "reliance smart", "big bazaar", "more retail", "star bazaar", "spencers", "lulu"],
+    "Entertainment": ["paytm insider", "jiosaavn", "jio saavn", "wynk", "crunchyroll", "mubi", "hoichoi", "apple com bill", "itunes",
+                      "smaaash", "timezone", "funcity", "nazara", "mpl", "winzo", "rummycircle"],
+    "Bills": ["bbps", "jiofiber", "jio fiber", "airtel xstream", "tata sky", "piped gas", "cred", "onecard", "paytm postpaid",
+              "lazypay", "simpl pay", "amazon pay later", "electricity board", "nach", "ecs"],
+    "Health": ["truemeds", "medkart", "wellness forever", "frank ross", "guardian pharmacy", "aster dm", "aster hospital", "cloudnine", "healthians",
+               "redcliffe", "orange health", "tata 1mg", "cultfit", "hlth"],
+}
+for _cat, _names in MORE_BRANDS.items():
+    KEYWORDS[_cat] = [*KEYWORDS[_cat], *(_n for _n in _names if _n not in KEYWORDS[_cat])]
+
 # Registered company names that appear in UPI/bank narrations instead of the brand (e.g. Domino's = Jubilant Foodworks).
 COMPANIES: dict[str, list[str]] = {
     "Food": ["jubilant foodworks", "devyani international", "sapphire foods", "westlife", "hardcastle restaurants", "bundl technologies",

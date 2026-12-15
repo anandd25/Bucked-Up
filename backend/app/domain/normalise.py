@@ -18,7 +18,11 @@ UTR_RE = re.compile(r"(?<!\d)\d{12}(?!\d)")
 NOISE = {"upi", "dr", "cr", "p2m", "p2p", "imps", "neft", "rtgs", "pos", "ecom", "payment", "from", "to", "by", "txn",
          "ref", "utr", "ibl", "ybl", "axl", "okaxis", "okicici", "okhdfcbank", "oksbi", "paytm", "apl", "upi-"}
 BANKS = {"axis", "hdfc", "icici", "sbi", "kotak", "yes", "utib", "hdfcbank", "idfc", "pnb", "bob", "canara", "indus", "idib",
-         "bank", "ltd", "limited", "pvt", "private"}
+         "bank", "ltd", "limited", "pvt", "private",
+         # IFSC bank prefixes that narrations carry, e.g. UPI/DR/123/NAME/YESB/...
+         "yesb", "icic", "sbin", "kkbk", "punb", "barb", "cnrb", "indb", "ioba", "ubin", "mahb", "fdrl", "idfb", "airp", "pytm",
+         "karb", "cbin", "bkid", "ciub", "esfb", "aubl", "jaka", "kvbl", "rbl", "ratn", "dbss", "hsbc", "scbl", "citi"}
+MASKED_RE = re.compile(r"^[Xx*•]{3,}[\dXx*•]*$")  # a counterparty the bank already masked, e.g. XXXXXXXXXXX or XXXXXX1234
 MAX_ROWS_HARD = 200_000
 
 
@@ -55,7 +59,11 @@ def parse_upi(desc: str) -> dict:
     explicit_p2p = "P2P" in upper
     tokens = [t for t in re.split(r"[/|\-,]+", raw) if t.strip()]
     merchant = None
+    masked = False
     for t in tokens:
+        if MASKED_RE.match(t.strip().replace(" ", "")):
+            masked = True
+            continue
         w = re.sub(r"[^A-Za-z .&']", "", t).strip()
         if len(w) >= 3 and w.lower() not in NOISE and w.lower() not in BANKS and "@" not in t:
             merchant = w
@@ -78,7 +86,7 @@ def parse_upi(desc: str) -> dict:
         merchant = f"P2P {counterparty}" if counterparty else (merchant or "P2P transfer")
     elif not merchant and vpa:
         merchant = vpa.split("@")[0]
-    merchant = (merchant or "Unknown").strip()
+    merchant = (merchant or ("Unknown payee" if masked else "Unknown")).strip()
     merchant = merchant.title() if merchant.isupper() or merchant.islower() else merchant
     return {"kind": kind, "upi_ref": utr, "merchant": merchant[:80], "counterparty": counterparty}
 

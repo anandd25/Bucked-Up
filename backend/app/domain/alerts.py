@@ -31,13 +31,23 @@ def build_alerts(txns: list[dict], budgets: dict[str, Decimal], tracked: list[di
                         "summary": f"{_inr(t['amount'])} on {t['txn_date']}{ratio}",
                         "explain": ["Compared with your other payments in the same category.", "Don't recognise it? Check your UPI app or bank."],
                         "txn_ids": [t["id"]], "actions": ["view_transactions", "dismiss"]})
-        else:
-            unknown = a.get("reason") == "uncategorised"
-            out.append({"id": f"unexpected:{t['id']}", "type": "unexpected", "severity": "medium" if unknown else "low",
-                        "date": t["txn_date"], "title": ("Unrecognised payment: " if unknown else "Large one-off payment: ") + t["merchant"],
-                        "summary": f"{_inr(t['amount'])} on {t['txn_date']}" + (", could not be categorised" if unknown else ", first payment to this merchant"),
-                        "explain": ["Valid? Set its category so the copilot remembers it.", "Not yours? Contact your bank. Never share your PIN or OTP."],
-                        "txn_ids": [t["id"]], "actions": ["recategorise", "dismiss"]})
+        elif a.get("reason") != "uncategorised":
+            out.append({"id": f"unexpected:{t['id']}", "type": "unexpected", "severity": "low",
+                        "date": t["txn_date"], "title": "Large one-off payment: " + t["merchant"],
+                        "summary": f"{_inr(t['amount'])} on {t['txn_date']}, first payment to this merchant",
+                        "explain": ["Valid? Dismiss it.", "Not yours? Contact your bank. Never share your PIN or OTP."],
+                        "txn_ids": [t["id"]], "actions": ["view_transactions", "dismiss"]})
+    # Uncategorised rows become ONE alert: a real statement can have hundreds, and one alert each would bury the useful ones.
+    unknown = [a["txn"] for a in flagged if a.get("reason") == "uncategorised"]
+    if unknown:
+        total = sum((D(t["amount"]) for t in unknown), Decimal(0))
+        latest = max(t["txn_date"] for t in unknown)
+        out.append({"id": f"uncategorised:{len(unknown)}:{latest}", "type": "unexpected", "severity": "medium" if len(unknown) >= 10 else "low",
+                    "date": latest, "title": f"{len(unknown)} payment{'s' if len(unknown) != 1 else ''} not categorised",
+                    "summary": f"{_inr(total)} filed under Other",
+                    "explain": ["AI categorise (Transactions page or the copilot) suggests categories; you approve before anything changes.",
+                                "Transfers to people stay in Other unless the UPI note says what they were for."],
+                    "txn_ids": ids(unknown)[:200], "actions": ["ai_categorise", "dismiss"]})
 
     for g in suspect_duplicates(txns):
         t = g[0]

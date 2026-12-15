@@ -36,6 +36,7 @@ export default function ImportStatement({ imports, setPage, setRules, setCorrect
           review: i.needs_review,
           unusual: i.unusual,
           recurring: i.recurring_merchants,
+          uncategorised: i.uncategorised ?? 0,
           debit: Number(i.debit),
           credit: Number(i.credit),
         },
@@ -81,7 +82,9 @@ export default function ImportStatement({ imports, setPage, setRules, setCorrect
         ]);
       }
       await Promise.all([refreshTxns(), refreshImports()]); // Update
-      setMsg(`Imported ${res.added} transactions from ${draft.fileName}. Skipped ${res.skipped}.${res.verified ? "" : " Verification found a mismatch, please check the table."}`);
+      const left = draft.insights.uncategorised;
+      setMsg(`Imported ${res.added} transactions from ${draft.fileName}. Skipped ${res.skipped}.${res.verified ? "" : " Verification found a mismatch, please check the table."}` +
+        (left ? ` ${left} are still in Other: use AI categorise on the Transactions page.` : ""));
       setDraft(null);
     } catch (e) {
       setDraft((d) => ({ ...d, errors: [e.message] }));
@@ -131,7 +134,9 @@ export default function ImportStatement({ imports, setPage, setRules, setCorrect
                 <div className="card stat"><span className="muted">Credit</span><b className="pos">{inr(draft.insights.credit)}</b></div>
                 <div className="card stat"><span className="muted">Duplicates</span><b>{draft.insights.duplicates}</b></div>
               </div>
-              <p className="muted small">{draft.insights.review} to review · {draft.insights.unusual} unusual · {draft.insights.recurring} recurring</p>
+              <p className="muted small">
+                {draft.insights.review} to review · {draft.insights.uncategorised} uncategorised · {draft.insights.unusual} unusual · {draft.insights.recurring} recurring
+              </p>
               {draft.total > SHOWN && <p className="muted small">Showing the first {SHOWN} of {draft.total} rows. The rest are imported with their automatic categories.</p>}
               <div className="table-wrap short">
                 <table>

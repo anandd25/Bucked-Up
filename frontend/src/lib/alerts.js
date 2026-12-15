@@ -83,18 +83,30 @@ export function buildAlerts({ txns, budgets, subs, profile }) {
   // 4. Unexpected expenses: uncategorised/unknown merchants, or large one-off payments to a new merchant
   const merchantCount = {};
   debits.forEach((t) => (merchantCount[t.merchant] = (merchantCount[t.merchant] || 0) + 1));
+  // Uncategorised rows become ONE alert (a real statement can have hundreds; one alert each would bury the useful ones).
+  const uncategorised = debits.filter((t) => !unusualIds.has(t.id) && t.category === "Other");
+  if (uncategorised.length) {
+    const total = uncategorised.reduce((s, t) => s + t.amount, 0);
+    const latest = uncategorised.reduce((m, t) => (t.date > m ? t.date : m), uncategorised[0].date);
+    out.push({
+      id: `uncategorised:${uncategorised.length}:${latest}`, type: "unexpected", severity: uncategorised.length >= 10 ? "medium" : "low", date: latest,
+      title: `${uncategorised.length} payment${uncategorised.length > 1 ? "s" : ""} not categorised`,
+      summary: `${inr(total)} filed under Other`,
+      explain: ["Use AI categorise on the Transactions page to sort them; you approve before anything changes.",
+        "Transfers to people stay in Other unless the UPI note says what they were for."],
+      stats: [{ label: "Payments", value: String(uncategorised.length) }, { label: "Amount", value: inr(total) }],
+      evidence: uncategorised.slice(0, 50), actions: ["viewTxns"],
+    });
+  }
   debits
-    .filter((t) => !unusualIds.has(t.id) && (t.category === "Other" || (merchantCount[t.merchant] === 1 && t.amount >= 3000)))
+    .filter((t) => !unusualIds.has(t.id) && t.category !== "Other" && merchantCount[t.merchant] === 1 && t.amount >= 3000)
     .forEach((t) => {
-      const unknown = t.category === "Other";
       out.push({
-        id: `unexpected:${t.id}`, type: "unexpected", severity: unknown ? "medium" : "low", date: t.date,
-        title: unknown ? `Unrecognised payment: ${t.merchant}` : `Large one-off payment: ${t.merchant}`,
-        summary: `${inr(t.amount)} on ${t.date}${unknown ? ", could not be categorised" : ", first payment to this merchant"}`,
-        explain: [
-          unknown ? "Merchant not recognised, filed under Other." : `Only payment to ${t.merchant}, and a large one.`,
-          "Valid? Set its category so the AI remembers. Not yours? Contact your bank. Never share your PIN or OTP.",
-        ],
+        id: `unexpected:${t.id}`, type: "unexpected", severity: "low", date: t.date,
+        title: `Large one-off payment: ${t.merchant}`,
+        summary: `${inr(t.amount)} on ${t.date}, first payment to this merchant`,
+        explain: [`Only payment to ${t.merchant}, and a large one.`,
+          "Valid? Dismiss it. Not yours? Contact your bank. Never share your PIN or OTP."],
         stats: [{ label: "Amount", value: inr(t.amount) }, { label: "Category", value: t.category }, { label: "Date", value: t.date }],
         evidence: [t], actions: ["viewTxns"],
       });
