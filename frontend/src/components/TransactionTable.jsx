@@ -1,8 +1,80 @@
 import React, { useMemo, useState } from "react";
 import { CATEGORIES, inr } from "../lib/finance.js";
 import { Icon } from "../lib/icons.jsx";
+import { api } from "../lib/api.js";
 
-export default function TransactionTable({ txns, setTxns, learnCategory, rules, corrections }) {
+/** AI layer for rows the categoriser wasn't sure about: shows its suggestions and applies them only after approval. */
+function AiCategorise({ txns, refreshTxns }) {
+  const [state, setState] = useState({ status: "idle" }); // idle | loading | ready | applying | done | error
+  const pending = txns.filter((t) => t.status !== "duplicate" && (t.category === "Other" || t.status === "needs_review")).length;
+
+  const run = async () => {
+    setState({ status: "loading" });
+    try {
+      const res = await api.aiCategorise();
+      if (!res?.proposal) {
+        setState({ status: "done", msg: `Nothing to change: no better category was found.${res?.llm ? "" : " The AI validator (Groq) is off, so only built-in knowledge was used."}` });
+      } else setState({ status: "ready", res });
+    } catch (e) {
+      setState({ status: "error", msg: e.message });
+    }
+  };
+  const decide = async (approve) => {
+    const id = state.res.proposal.id;
+    setState((s) => ({ ...s, status: "applying" }));
+    try {
+      const out = approve ? await api.approveProposal(id) : await api.rejectProposal(id);
+      if (approve) await refreshTxns();
+      setState({ status: "done", msg: !approve ? "Discarded. Nothing changed." : out?.status === "applied" ? "Categories updated and verified. Shops are remembered for next time." : "Some changes could not be verified, please check the table." });
+    } catch (e) {
+      setState({ status: "error", msg: e.message });
+    }
+  };
+
+  const s = state.res?.suggestions || [];
+  return (
+    <div className="card">
+      <div className="row between">
+        <div>
+          <h3 className="row" style={{ margin: 0 }}><Icon name="sparkles" size={18} /> AI categorise</h3>
+          <span className="muted small">{pending} transaction(s) in Other or needing review</span>
+        </div>
+        {(state.status === "idle" || state.status === "done" || state.status === "error") && (
+          <button className="btn primary" disabled={!pending} onClick={run}>Suggest categories</button>
+        )}
+        {state.status === "loading" && <span className="muted">Thinking…</span>}
+      </div>
+      {state.msg && <p className={state.status === "error" ? "error" : "muted"}>{state.msg}</p>}
+      {(state.status === "ready" || state.status === "applying") && (
+        <>
+          <div className="table-wrap short">
+            <table>
+              <thead><tr><th>Merchant</th><th>Now</th><th>Suggested</th><th>Txns</th><th>Amount</th></tr></thead>
+              <tbody>
+                {s.map((g, i) => (
+                  <tr key={`${g.merchant}${i}`}>
+                    <td>{g.merchant}</td>
+                    <td className="muted">{(g.from || []).join(", ")}</td>
+                    <td><b>{g.to}</b> {g.sure ? <span className="pill green">confident</span> : <span className="pill amber">best guess</span>}</td>
+                    <td>{g.count}</td>
+                    <td>{inr(g.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="row">
+            <button className="btn primary" disabled={state.status === "applying"} onClick={() => decide(true)}>Approve all</button>
+            <button className="btn ghost" disabled={state.status === "applying"} onClick={() => decide(false)}>Discard</button>
+            <span className="muted small">You can still change any single row afterwards.</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function TransactionTable({ txns, setTxns, learnCategory, rules, corrections, refreshTxns }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("All");
   const [type, setType] = useState("All");
@@ -45,6 +117,7 @@ export default function TransactionTable({ txns, setTxns, learnCategory, rules, 
   return (
     <div className="stack">
       {note && <div className="success">{note}</div>}
+      <AiCategorise txns={txns} refreshTxns={refreshTxns} />
       <div className="card">
         <div className="filters">
           <input placeholder="Search merchant…" value={q} onChange={reset(setQ)} />

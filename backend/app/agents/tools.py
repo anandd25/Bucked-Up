@@ -358,6 +358,25 @@ def propose_recategorise_transactions(ctx: Ctx, uid: str, a: RecatTxnArgs) -> di
                            "reason": f"Move {len(rows)} transaction(s) ({desc}) to {a.category}"}]}
 
 
+@tool("propose_ai_categorise", "categorisation", "propose",
+      "Run the AI categoriser on uncategorised ('Other'), low-confidence and needs-review transactions and prepare ONE change "
+      "with its suggested categories. Use for 'categorise my Other transactions', 'fix my categories'.")
+def propose_ai_categorise(ctx: Ctx, uid: str, a: Args) -> dict:
+    groups = ctx.ledger.ai_suggestions(uid)
+    if not groups:
+        raise ToolError("Nothing to recategorise: no transactions are uncategorised or low-confidence, or no better category was found.")
+    payload, reason = ctx.ledger.ai_proposal(groups)
+    n = sum(g["count"] for g in groups)
+    lines = "\n".join(f"• {g['merchant']}: {'/'.join(g['from'])} → {g['to']} ({g['count']} txn){'' if g['sure'] else ', best guess'}" for g in groups[:6])
+    rows = [{"id": f"g{i}", "date": "", "merchant": g["merchant"], "amount": g["total"], "direction": "debit",
+             "category": f"{'/'.join(g['from'])} → {g['to']}" + ("" if g["sure"] else " (guess)"), "status": "ok"} for i, g in enumerate(groups)]
+    return {"data": {"transactions": n, "merchants": len(groups), "confident": sum(1 for g in groups if g["sure"]), "needs_user_approval": True,
+                     "suggestions": [{k: g[k] for k in ("merchant", "from", "to", "count", "sure")} for g in groups[:20]]},
+            "text": f"I can recategorise {n} transaction(s) from {len(groups)} merchant(s):\n{lines}",
+            "proposals": [{"type": "ai_recategorise", "payload": payload, "reason": reason}],
+            "table": {"title": "Suggested categories", "rows": rows}}
+
+
 # ---------------------------------------------------------------- 3. Analysis & Anomaly
 @tool("search_transactions", "analysis", "read",
       "Find the user's transactions by merchant text, category, direction, amount range, period or status. Returns matching rows "

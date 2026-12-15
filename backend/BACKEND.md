@@ -103,7 +103,14 @@ Order of attempts, stopping at the first confident answer:
 4. **Pinecone `_global` seeds**: shared merchant examples, matched with pre-trained embeddings.
 5. **Groq validator** for anything under 0.85 confidence.
 
-If the LLM is unavailable the row is marked `needs_review`. It is never guessed. When the user fixes a category with `PATCH /transactions/{id}/category`, the fix is saved as a rule and into vector memory, so the same merchant resolves correctly next time.
+**AI layer for low-confidence rows.** A row below 0.85 is not dumped into Other. It keeps the best available guess and is marked `needs_review`:
+- Registered company names seen in narrations (Jubilant Foodworks = Domino's, Bundl = Swiggy, ANI = Ola, Bigtree = BookMyShow ...) are recognised with high confidence.
+- Everyday words (sweets, medicals, petroleum, garments, a P2P note like "lunch") give a weak guess (0.72).
+- With Pinecone, a weaker embedding match (similarity 0.80 to 0.90) is also used as a guess.
+- The Groq validator then sees merchant, masked narration, P2P/P2M, direction and amounts, and confirms or corrects. An unsure "Other" from the model never overwrites a guess. Its confidence is capped at 0.9.
+- P2P transfers to a person with no note stay in Other: there is nothing to infer from.
+
+Rows imported before, or while Groq was off, can be re-run: `POST /transactions/ai-categorise` (Transactions page, "Suggest categories", or ask the copilot "categorise my Other transactions"). It returns the suggestions and ONE pending proposal; approving applies them, verifies them, and learns a rule for shops (never for a person's UPI handle). Your own corrections are never changed. When the user fixes a category with `PATCH /transactions/{id}/category`, the fix is saved as a rule and into vector memory, so the same merchant resolves correctly next time.
 
 ### 4.3a Six agents and the tool registry (`agents/tools.py`)
 When Groq is configured, the orchestrator plans with **function calling** over a registry of tools. Each tool belongs to one agent:
@@ -111,7 +118,7 @@ When Groq is configured, the orchestrator plans with **function calling** over a
 | Agent | Tools (read = looks up data, propose = prepares a change for approval) |
 |---|---|
 | 1 Transaction Processing | `list_imports`, `review_queue` (read); `propose_mark_duplicate` |
-| 2 Categorisation | `category_breakdown`, `list_category_rules` (read); `propose_recategorise_merchant`, `propose_recategorise_transactions` |
+| 2 Categorisation | `category_breakdown`, `list_category_rules` (read); `propose_recategorise_merchant`, `propose_recategorise_transactions`, `propose_ai_categorise` |
 | 3 Analysis & Anomaly | `search_transactions`, `spending_summary`, `top_merchants`, `compare_periods`, `unusual_expenses`, `find_duplicates`, `recurring_charges`, `financial_health` (read) |
 | 4 Budgeting & Goals | `budget_status`, `goal_plan`, `forecast_balance`, `what_if` (read); `propose_set_budget`, `propose_goal_cuts` |
 | 5 Reminder | `upcoming_bills` (read); `propose_reminder`, `propose_mark_paid` |
@@ -169,7 +176,7 @@ These are estimates from the user's own history and are labelled so.
 | Health (no auth, at the root, not under `/api/v1`) | `GET /healthz`, `GET /readyz` (shows which backends are active) |
 | Profile | `GET /me`, `PUT /me`, `DELETE /me/data` |
 | Imports | `GET /imports` (approved history), `POST /imports`, `GET /imports/{id}`, `POST /imports/{id}/approve`, `POST /imports/{id}/discard` |
-| Transactions | `GET /transactions` (filters: q, category, direction, status, start, end), `PATCH /transactions/{id}/category`, `POST /transactions/mark-duplicates` |
+| Transactions | `GET /transactions` (filters: q, category, direction, status, start, end), `PATCH /transactions/{id}/category`, `POST /transactions/mark-duplicates`, `POST /transactions/ai-categorise` |
 | Analytics | `GET /analytics/summary`, `/unusual`, `/duplicates`, `/recurring`, `/forecast`, `/health`; `POST /analytics/what-if` |
 | Budgets | `GET /budgets`, `PUT /budgets/{category}` |
 | Goals | `GET/POST /goals`, `GET /goals/plan`, `POST /goals/plan/propose-cuts`, `POST /goals/{id}/contributions`, `DELETE /goals/{id}` |

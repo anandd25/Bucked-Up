@@ -46,6 +46,18 @@ class MarkPaidP(BaseModel):
     recurring_id: str
 
 
+class AiGroupP(BaseModel):
+    txn_ids: list[str] = Field(min_length=1, max_length=500)
+    category: str
+    merchant: str = Field(min_length=1, max_length=80)
+    learn: bool = False
+
+
+class AiRecategoriseP(BaseModel):
+    """The AI layer's suggestions for low-confidence rows, applied together after one approval."""
+    groups: list[AiGroupP] = Field(min_length=1, max_length=100)
+
+
 class RecategoriseTxnsP(BaseModel):
     """Change specific transactions only. Unlike `recategorise`, no merchant rule is learned."""
     txn_ids: list[str] = Field(min_length=1, max_length=200)
@@ -54,7 +66,7 @@ class RecategoriseTxnsP(BaseModel):
 
 SCHEMAS: dict[str, type[BaseModel]] = {"set_budget": SetBudgetP, "recategorise": RecategoriseP, "mark_duplicate": MarkDuplicateP,
                                         "track_recurring": RecurringIn, "apply_goal_cuts": GoalCutsP, "mark_paid": MarkPaidP,
-                                        "recategorise_txns": RecategoriseTxnsP}
+                                        "recategorise_txns": RecategoriseTxnsP, "ai_recategorise": AiRecategoriseP}
 
 
 class Proposals:
@@ -72,6 +84,8 @@ class Proposals:
         if ptype in ("set_budget",) and clean["category"] not in CATEGORIES:
             raise bad_request("Unknown category")
         if ptype in ("recategorise", "recategorise_txns") and clean["category"] not in CATEGORIES:
+            raise bad_request("Unknown category")
+        if ptype == "ai_recategorise" and any(g["category"] not in CATEGORIES for g in clean["groups"]):
             raise bad_request("Unknown category")
         row = self.c.repo.insert("proposals", [{"user_id": user_id, "type": ptype, "payload": clean, "reason": reason[:300],
                                                 "status": "pending", "run_id": run_id}])[0]
@@ -135,6 +149,11 @@ class Proposals:
             out = self.ledger.correct_category(user_id, ids[0], payload["category"], apply_to_merchant=True)
             rows = [r for r in self.c.repo.select("transactions", user_id) if rule_matches(norm_key(r["merchant"]) or r["merchant"].lower(), mkey)]
             return out, all(r["category"] == payload["category"] for r in rows)
+        if ptype == "ai_recategorise":
+            out = self.ledger.apply_ai_groups(user_id, payload["groups"])
+            ok = all((r := self.c.repo.get("transactions", user_id, i)) is None or r["category"] == g["category"]
+                     for g in payload["groups"] for i in g["txn_ids"])
+            return out, ok
         if ptype == "recategorise_txns":
             n = self.ledger.set_categories(user_id, payload["txn_ids"], payload["category"])
             rows = [self.c.repo.get("transactions", user_id, i) for i in payload["txn_ids"]]

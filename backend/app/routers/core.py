@@ -123,6 +123,18 @@ def list_transactions(q: str | None = Query(None, max_length=60), category: str 
     return api_safe(s.ledger.page(user.id, q=q, category=category, direction=direction, start=start, end=end, status=status, offset=offset, limit=limit))
 
 
+@router.post("/transactions/ai-categorise")
+def ai_categorise(user: AuthUser = Depends(rate_limited("ai_categorise", 6)), s: Services = Depends(svc)):
+    """AI layer for low-confidence rows: suggests categories and returns ONE pending proposal. Nothing changes until approved."""
+    groups = s.ledger.ai_suggestions(user.id)
+    if not groups:
+        return {"suggestions": [], "proposal": None, "llm": s.c.llm.available}
+    payload, reason = s.ledger.ai_proposal(groups)
+    proposal = s.proposals.create(user.id, "ai_recategorise", api_safe(payload), reason)
+    shown = [{k: g[k] for k in ("merchant", "from", "to", "confidence", "source", "count", "total", "sure", "kind")} for g in groups]
+    return api_safe({"suggestions": shown, "proposal": proposal, "llm": s.c.llm.available})
+
+
 @router.post("/transactions/mark-duplicates")
 def mark_duplicates(body: MarkDuplicatesIn, user: AuthUser = Depends(current_user), s: Services = Depends(svc)):
     """The user flags extra copies of a payment as duplicates. They stop counting in totals."""

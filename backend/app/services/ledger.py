@@ -179,6 +179,57 @@ class Ledger:
         self.c.cache.bump(user_id)
         return {"changed": changed, "learned": True}
 
+    # ------------------------------------------------------------ AI re-categorisation of stored low-confidence rows
+    def ai_suggestions(self, user_id: str, max_rows: int = 2000, max_groups: int = 60) -> list[dict]:
+        """Re-run the categoriser (rules, company names, hints, embeddings, then the LLM validator) on stored rows that are
+        uncategorised, flagged for review or low-confidence. Returns suggested moves grouped by merchant. Nothing is written:
+        the caller turns these into a proposal the user approves. The user's own choices are never second-guessed."""
+        thr = self.c.settings.confidence_threshold
+        rows = [r for r in self.c.repo.select("transactions", user_id, order="txn_date", desc=True)
+                if r.get("status") != "duplicate" and r.get("category_source") not in ("user", "user_rule")
+                and (r.get("status") == "needs_review" or r.get("category") == "Other" or float(r.get("category_confidence") or 0) < thr)][:max_rows]
+        if not rows:
+            return []
+        copies = [{**r, "amount": D(r["amount"]), "status": "ok", "flags": [f for f in (r.get("flags") or []) if f != "low_confidence_category"]}
+                  for r in rows]
+        self.c.categoriser.categorise(user_id, copies)
+        groups: dict[tuple[str, str], dict] = {}
+        for old, new in zip(rows, copies, strict=True):
+            confident_now = float(new["category_confidence"]) >= thr
+            if new["category"] == old["category"] and not (old.get("status") == "needs_review" and confident_now):
+                continue  # no better answer than what is stored
+            key = (norm_key(old["merchant"]) or old["merchant"].lower(), new["category"])
+            g = groups.setdefault(key, {"merchant": old["merchant"], "from": set(), "to": new["category"], "confidence": float(new["category_confidence"]),
+                                        "source": new["category_source"], "kind": old.get("kind") or "OTHER", "txn_ids": [], "total": Decimal(0)})
+            g["from"].add(old["category"])
+            g["txn_ids"].append(old["id"])
+            g["total"] += D(old["amount"])
+            g["confidence"] = min(g["confidence"], float(new["category_confidence"]))
+        out = sorted(groups.values(), key=lambda g: (-g["confidence"], -len(g["txn_ids"])))[:max_groups]
+        for g in out:
+            g["from"] = sorted(g["from"])
+            g["count"] = len(g["txn_ids"])
+            g["total"] = analysis.q2(g["total"])
+            g["sure"] = g["confidence"] >= thr
+            # learn a merchant rule only for shops; a rule on a person's UPI handle would mislabel future transfers
+            g["learn"] = g["kind"] != "P2P" and bool(norm_key(g["merchant"]))
+        return out
+
+    @staticmethod
+    def ai_proposal(groups: list[dict]) -> tuple[dict, str]:
+        payload = {"groups": [{"txn_ids": g["txn_ids"][:500], "category": g["to"], "merchant": g["merchant"], "learn": g["learn"]} for g in groups]}
+        n = sum(g["count"] for g in groups)
+        sure = sum(1 for g in groups if g["sure"])
+        return payload, f"AI categorised {n} transaction(s) across {len(groups)} merchant(s) ({sure} confident, {len(groups) - sure} best guesses)"
+
+    def apply_ai_groups(self, user_id: str, groups: list[dict]) -> dict:
+        changed = 0
+        for g in groups:
+            changed += self.set_categories(user_id, g["txn_ids"], g["category"])
+            if g.get("learn"):
+                self.c.categoriser.learn(user_id, g["merchant"], g["category"])  # the user approved it, so it becomes their rule
+        return {"changed": changed, "groups": len(groups)}
+
     def set_categories(self, user_id: str, txn_ids: list[str], category: str) -> int:
         """Change the category of specific transactions only (no merchant rule, so future imports are unaffected)."""
         if category not in CATEGORIES:
