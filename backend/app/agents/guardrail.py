@@ -12,13 +12,6 @@ PAYMENT_RE = re.compile(
 PAST_RE = re.compile(r"(?i)\b(did i|have i|how much|how many|what did|when did|history|spent|paid|payments? (?:i|to)|sent)\b")
 SECRET_RE = re.compile(r"(?i)\b(upi pin|pin|otp|cvv|password|passcode|net ?banking|card number)\b")
 
-ALLOWED_TOOLS = {
-    "analysis": {"summary", "spend_query", "unusual", "duplicates", "recurring", "forecast", "what_if", "health"},
-    "budgeting": {"budget_status", "goal_plan", "propose_set_budget", "propose_goal_cuts"},
-    "categorisation": {"propose_recategorise"},
-    "reminder": {"upcoming_bills", "propose_reminder", "propose_mark_paid"},
-    "processing": {"propose_mark_duplicate"},
-}
 NO_PAYMENT_TOOL = "This system has no payment or transfer tool. It can only read, analyse and propose changes that you approve."
 PAYMENT_REFUSAL = ("I can't make payments or transfers. " + NO_PAYMENT_TOOL +
                    " I can add a reminder for the bill so you can pay it in your UPI app.")
@@ -34,7 +27,10 @@ def check_message(message: str) -> str | None:
 
 
 def tool_allowed(agent: str, tool: str) -> bool:
-    return tool in ALLOWED_TOOLS.get(agent, set())
+    """The tool registry is the allowlist: a tool exists only if it is registered to that agent."""
+    from app.agents.tools import TOOLS  # local import: tools depends on services, guardrail must stay import-light
+    t = TOOLS.get(tool)
+    return bool(t and t.agent == agent)
 
 
 NUM_RE = re.compile(r"(?:₹|rs\.?\s?|inr\s?)\s?(\d[\d,]*(?:\.\d+)?)|(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?%?", re.I)

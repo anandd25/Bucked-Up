@@ -44,9 +44,11 @@ def test_numbers_must_be_grounded():
 
 
 def test_no_payment_tool_exists_in_the_registry():
-    tools = {t for ts in guardrail.ALLOWED_TOOLS.values() for t in ts}
+    from app.agents.tools import TOOLS
+    tools = set(TOOLS)
     assert not any(w in t for t in tools for w in ("transfer", "send", "payment", "remit", "debit"))
     assert "propose_mark_paid" in tools  # records that the USER paid; moves no money
+    assert guardrail.tool_allowed("reminder", "propose_mark_paid") and not guardrail.tool_allowed("analysis", "propose_mark_paid")
 
 
 # ------------------------------------------------------------------ resilience

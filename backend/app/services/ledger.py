@@ -179,6 +179,22 @@ class Ledger:
         self.c.cache.bump(user_id)
         return {"changed": changed, "learned": True}
 
+    def set_categories(self, user_id: str, txn_ids: list[str], category: str) -> int:
+        """Change the category of specific transactions only (no merchant rule, so future imports are unaffected)."""
+        if category not in CATEGORIES:
+            raise bad_request(f"Unknown category: {category}")
+        n = 0
+        for i in dict.fromkeys(txn_ids):
+            row = self.c.repo.get("transactions", user_id, i)
+            if row and row["category"] != category:
+                status = "ok" if row["status"] == "needs_review" else row["status"]
+                self.c.repo.update("transactions", user_id, {"id": i}, {"category": category, "category_source": "user", "category_confidence": 1.0, "status": status})
+                n += 1
+        if n:
+            self.audit.log(user_id, "user", "category.set", "transaction", ",".join(txn_ids)[:200], {"to": category, "rows": n})
+            self.c.cache.bump(user_id)
+        return n
+
     def mark_duplicates(self, user_id: str, txn_ids: list[str]) -> int:
         n = 0
         for i in txn_ids:

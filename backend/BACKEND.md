@@ -105,6 +105,22 @@ Order of attempts, stopping at the first confident answer:
 
 If the LLM is unavailable the row is marked `needs_review`. It is never guessed. When the user fixes a category with `PATCH /transactions/{id}/category`, the fix is saved as a rule and into vector memory, so the same merchant resolves correctly next time.
 
+### 4.3a Six agents and the tool registry (`agents/tools.py`)
+When Groq is configured, the orchestrator plans with **function calling** over a registry of tools. Each tool belongs to one agent:
+
+| Agent | Tools (read = looks up data, propose = prepares a change for approval) |
+|---|---|
+| 1 Transaction Processing | `list_imports`, `review_queue` (read); `propose_mark_duplicate` |
+| 2 Categorisation | `category_breakdown`, `list_category_rules` (read); `propose_recategorise_merchant`, `propose_recategorise_transactions` |
+| 3 Analysis & Anomaly | `search_transactions`, `spending_summary`, `top_merchants`, `compare_periods`, `unusual_expenses`, `find_duplicates`, `recurring_charges`, `financial_health` (read) |
+| 4 Budgeting & Goals | `budget_status`, `goal_plan`, `forecast_balance`, `what_if` (read); `propose_set_budget`, `propose_goal_cuts` |
+| 5 Reminder | `upcoming_bills` (read); `propose_reminder`, `propose_mark_paid` |
+| 6 Verifier & Guardrail | Not callable. It checks every call: tool exists, arguments valid, totals reconcile, proposal type allow-listed, every number in the reply comes from a tool result |
+
+How one message runs: the model may call up to 8 tools over 5 rounds (for example "find my biggest payment, then move it to Other" = `search_transactions` then `propose_recategorise_transactions`). The server injects the user id, so a tool can only read that user's rows. If the reply quotes a number no tool returned, the verifier asks for one rewrite and otherwise uses the tools' own verified text. If Groq is down or anything fails, the rule-based pipeline below answers using the same tools.
+
+Changes are never applied by the copilot. Every `propose_*` tool creates a pending proposal; the chat shows Approve / Reject; approval applies the change and re-reads it to verify. Retrieved rows are returned as `results` tables, shown under the reply.
+
 ### 4.3 The copilot (`agents/copilot.py`)
 `POST /api/v1/copilot/chat` runs this graph:
 

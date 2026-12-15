@@ -46,8 +46,15 @@ class MarkPaidP(BaseModel):
     recurring_id: str
 
 
+class RecategoriseTxnsP(BaseModel):
+    """Change specific transactions only. Unlike `recategorise`, no merchant rule is learned."""
+    txn_ids: list[str] = Field(min_length=1, max_length=200)
+    category: str
+
+
 SCHEMAS: dict[str, type[BaseModel]] = {"set_budget": SetBudgetP, "recategorise": RecategoriseP, "mark_duplicate": MarkDuplicateP,
-                                        "track_recurring": RecurringIn, "apply_goal_cuts": GoalCutsP, "mark_paid": MarkPaidP}
+                                        "track_recurring": RecurringIn, "apply_goal_cuts": GoalCutsP, "mark_paid": MarkPaidP,
+                                        "recategorise_txns": RecategoriseTxnsP}
 
 
 class Proposals:
@@ -64,7 +71,7 @@ class Proposals:
             raise bad_request(f"Invalid proposal: {exc.errors()[0]['msg']}", "invalid_proposal") from exc
         if ptype in ("set_budget",) and clean["category"] not in CATEGORIES:
             raise bad_request("Unknown category")
-        if ptype == "recategorise" and clean["category"] not in CATEGORIES:
+        if ptype in ("recategorise", "recategorise_txns") and clean["category"] not in CATEGORIES:
             raise bad_request("Unknown category")
         row = self.c.repo.insert("proposals", [{"user_id": user_id, "type": ptype, "payload": clean, "reason": reason[:300],
                                                 "status": "pending", "run_id": run_id}])[0]
@@ -128,6 +135,10 @@ class Proposals:
             out = self.ledger.correct_category(user_id, ids[0], payload["category"], apply_to_merchant=True)
             rows = [r for r in self.c.repo.select("transactions", user_id) if rule_matches(norm_key(r["merchant"]) or r["merchant"].lower(), mkey)]
             return out, all(r["category"] == payload["category"] for r in rows)
+        if ptype == "recategorise_txns":
+            n = self.ledger.set_categories(user_id, payload["txn_ids"], payload["category"])
+            rows = [self.c.repo.get("transactions", user_id, i) for i in payload["txn_ids"]]
+            return {"changed": n}, all(r and r["category"] == payload["category"] for r in rows)
         if ptype == "mark_duplicate":
             n = self.ledger.mark_duplicates(user_id, payload["txn_ids"])
             rows = [self.c.repo.get("transactions", user_id, i) for i in payload["txn_ids"]]

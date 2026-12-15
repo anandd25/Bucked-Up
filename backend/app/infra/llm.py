@@ -27,6 +27,7 @@ class NullLLM:
     """Used when no Groq key is configured: callers fall back to deterministic logic."""
 
     available = False
+    supports_tools = False
 
     def complete(self, system, user, *, json_mode=False, max_tokens=600):
         raise LLMUnavailable("LLM disabled")
@@ -34,6 +35,7 @@ class NullLLM:
 
 class GroqLLM:
     available = True
+    supports_tools = True  # OpenAI-style function calling (llama-3.3-70b-versatile and llama-3.1-8b-instant support it)
 
     def __init__(self, api_key: str, model: str, fallback_model: str, timeout_s: float = 20.0) -> None:
         from groq import Groq
@@ -53,11 +55,25 @@ class GroqLLM:
         return (out.choices[0].message.content or "").strip()
 
     def complete(self, system, user, *, json_mode=False, max_tokens=600):
+        return self._with_fallback(lambda m: self._one(m, system, user, json_mode, max_tokens))
+
+    def chat_tools(self, messages: list[dict], tools: list[dict] | None = None, *, max_tokens: int = 700) -> dict:
+        """One orchestration turn. Returns {"content": str, "tool_calls": [{"id", "name", "arguments"}]}."""
+        return self._with_fallback(lambda m: self._tools_one(m, messages, tools, max_tokens))
+
+    def _tools_one(self, model: str, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> dict:
+        kwargs: dict[str, Any] = dict(model=model, temperature=0.1, max_tokens=max_tokens, messages=messages)
+        if tools:
+            kwargs.update(tools=tools, tool_choice="auto")
+        msg = self.client.chat.completions.create(**kwargs).choices[0].message
+        calls = [{"id": c.id, "name": c.function.name, "arguments": c.function.arguments or "{}"} for c in (msg.tool_calls or [])]
+        return {"content": (msg.content or "").strip(), "tool_calls": calls}
+
+    def _with_fallback(self, call):
         last: Exception | None = None
         for model in self.models:
             try:
-                return retry(lambda m=model: self.breaker.call(lambda: self._one(m, system, user, json_mode, max_tokens)),
-                             attempts=2, base_s=0.3)
+                return retry(lambda m=model: self.breaker.call(lambda: call(m)), attempts=2, base_s=0.3)
             except CircuitOpenError as exc:
                 last = exc
                 break

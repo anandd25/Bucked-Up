@@ -1,6 +1,43 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../lib/icons.jsx";
 import { api } from "../lib/api.js";
+import { inr } from "../lib/finance.js";
+
+// Agents that did real work for an answer (the orchestrator and plain conversation are left out).
+const SKIP_AGENTS = new Set(["orchestrator", "conversation", "guardrail"]);
+const agentsOf = (steps) => [...new Set((steps || []).map((s) => s?.agent).filter((a) => typeof a === "string" && a && !SKIP_AGENTS.has(a)))];
+const shortDate = (d) => {
+  if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(d)) return "";
+  return new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+};
+
+/** Rows the agents retrieved from the database, shown under the reply. */
+function ResultTable({ table }) {
+  const rows = Array.isArray(table?.rows) ? table.rows : [];
+  if (!rows.length) return null;
+  return (
+    <div className="chat-results">
+      <div className="muted small">{typeof table.title === "string" ? table.title : "Results"}</div>
+      <table>
+        <tbody>
+          {rows.slice(0, 10).map((r, i) => (
+            <tr key={r.id || i}>
+              <td className="muted small">{shortDate(r.date)}</td>
+              <td>
+                {String(r.merchant ?? "")}
+                {r.category && <div className="muted small">{String(r.category)}{r.reason ? ` · ${String(r.reason)}` : ""}</div>}
+              </td>
+              <td className={r.direction === "credit" ? "pos" : "neg"} style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                {r.direction === "credit" ? "+" : "-"}{inr(Number(r.amount) || 0)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > 10 && <div className="muted small">+{rows.length - 10} more</div>}
+    </div>
+  );
+}
 
 const stepText = (s) => (s && typeof s === "object" ? `${s.agent ?? ""}: ${s.step ?? ""}${s.detail ? ` (${s.detail})` : ""}` : String(s ?? ""));
 const asText = (v, fallback) => (typeof v === "string" && v.trim() ? v : v == null || v === "" ? fallback : typeof v === "object" ? JSON.stringify(v) : String(v));
@@ -42,6 +79,8 @@ export default function Copilot({ refreshAll }) {
           role: "ai",
           text: asText(res.reply, "The copilot returned no text. Please try again."),
           trace: Array.isArray(res.steps) ? res.steps.map(stepText) : [],
+          agents: Array.isArray(res.steps) ? agentsOf(res.steps) : [],
+          results: Array.isArray(res.results) ? res.results.filter((t) => t && Array.isArray(t.rows) && t.rows.length) : [],
           proposals: Array.isArray(res.proposals) ? res.proposals.filter((p) => p && p.id && p.status === "pending") : [],
         },
       ]);
@@ -76,9 +115,10 @@ export default function Copilot({ refreshAll }) {
         {msgs.map((m, i) => (
           <div key={i} className={m.role === "user" ? "bubble user" : "bubble ai"}>
             <div style={{ whiteSpace: "pre-wrap" }}>{asText(m.text, "")}</div>
+            {m.results?.map((t, j) => <ResultTable key={j} table={t} />)}
             {m.trace?.length > 0 && (
               <details className="trace">
-                <summary>Agent steps</summary>
+                <summary>{m.agents?.length ? `Agents: ${m.agents.join(" · ")}` : "Agent steps"}</summary>
                 <ol>{m.trace.map((s, j) => <li key={j}>{s}</li>)}</ol>
               </details>
             )}
