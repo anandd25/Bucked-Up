@@ -7,7 +7,7 @@ one orchestrator, specialised agents, a verifier, shared memory, and a human app
 |---|---|
 | API | FastAPI (sync endpoints, threadpool) |
 | Orchestration | LangGraph state machine: observe → understand → delegate → verify → (re-plan) → compose → update |
-| LLM | Groq (`llama-3.3-70b-versatile`, fallback `llama-3.1-8b-instant`) behind a circuit breaker |
+| LLM | Groq (`openai/gpt-oss-120b`, fallback `llama-3.3-70b-versatile`) behind a circuit breaker |
 | Database and auth | Supabase (Postgres with RLS, Supabase Auth tokens) |
 | Cache, rate limits, idempotency, locks | Redis (graceful degradation if down) |
 | RAG memory | Pinecone with Pinecone-hosted pre-trained embeddings (`multilingual-e5-large`), one namespace per user plus `_global` |

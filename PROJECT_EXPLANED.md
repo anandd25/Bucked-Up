@@ -49,7 +49,7 @@ Bucked-Up/
 | Hosting (frontend) | Vercel | Static hosting, CSP and security headers |
 | API | FastAPI, Pydantic v2, uvicorn, httpx | HTTP endpoints, validation |
 | Orchestration | LangGraph | Copilot state machine |
-| LLM | Groq: `llama-3.3-70b-versatile`, fallback `llama-3.1-8b-instant` | Intent parsing, low-confidence category check, wording replies |
+| LLM | Groq: `openai/gpt-oss-120b`, fallback `llama-3.3-70b-versatile` | Intent parsing, low-confidence category check, wording replies |
 | Database and auth | Supabase (Postgres, Row Level Security, Supabase Auth) | Persistent data, login |
 | Cache | Redis (Upstash or local) | Result cache, rate limits, idempotency, locks |
 | Vector memory | Pinecone with hosted `multilingual-e5-large` (1024 dims, cosine) | Merchant memory for categorisation (RAG) |

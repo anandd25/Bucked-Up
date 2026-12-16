@@ -19,7 +19,7 @@ A FastAPI service behind the UPI Spend Copilot. It follows the agentic architect
 |---|---|
 | API | FastAPI, sync endpoints (run in FastAPI's threadpool) |
 | Orchestration | LangGraph: observe → understand → delegate → verify → (re-plan) → compose → update |
-| LLM | Groq (`llama-3.3-70b-versatile`, fallback `llama-3.1-8b-instant`) |
+| LLM | Groq (`openai/gpt-oss-120b`, fallback `llama-3.3-70b-versatile`) |
 | Database and auth | Supabase (Postgres, Row Level Security, Supabase Auth) |
 | Cache, rate limits, idempotency | Redis |
 | RAG memory | Pinecone with hosted pre-trained embeddings (`multilingual-e5-large`, 1024 dims) |
@@ -217,7 +217,7 @@ Open `backend\.env` in the editor and fill in values as below. Do not add quotes
    ```
    GROQ_API_KEY=gsk_xxxxxxxxxxxxxxxx
    ```
-   Leave `GROQ_MODEL` and `GROQ_FALLBACK_MODEL` as they are.
+   Leave `GROQ_MODEL` (`openai/gpt-oss-120b`) and `GROQ_FALLBACK_MODEL` as they are. If you set them on Render, they override these defaults.
 
 ### 8.2 Pinecone (RAG memory). Free Starter plan
 1. Go to https://app.pinecone.io and sign up.

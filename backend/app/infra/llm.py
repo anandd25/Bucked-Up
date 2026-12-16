@@ -74,7 +74,7 @@ class NullLLM:
 
 class GroqLLM:
     available = True
-    supports_tools = True  # OpenAI-style function calling (llama-3.3-70b-versatile and llama-3.1-8b-instant support it)
+    supports_tools = True  # OpenAI-style function calling (supported by openai/gpt-oss-120b and the llama models used as fallback)
 
     def __init__(self, api_key: str, model: str, fallback_model: str, timeout_s: float = 20.0) -> None:
         from groq import Groq
@@ -90,9 +90,17 @@ class GroqLLM:
     def status(self) -> dict:
         return {"configured": True, "ok": self.last_error is None, "issue": self.last_error}
 
+    @staticmethod
+    def _tuned(model: str, max_tokens: int) -> dict[str, Any]:
+        """Per-model settings. gpt-oss models think before answering and the thinking counts against the token limit, so
+        without headroom a short reply can come back empty. Low effort keeps replies fast; the extra tokens cover the thinking."""
+        if "gpt-oss" in model:
+            return {"max_tokens": max_tokens + 800, "reasoning_effort": "low"}
+        return {"max_tokens": max_tokens}
+
     def _one(self, model: str, system: str, user: str, json_mode: bool, max_tokens: int) -> str:
         kwargs: dict[str, Any] = dict(
-            model=model, temperature=0.1, max_tokens=max_tokens,
+            model=model, temperature=0.1, **self._tuned(model, max_tokens),
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
         )
         if json_mode:
@@ -108,7 +116,7 @@ class GroqLLM:
         return self._with_fallback(lambda m: self._tools_one(m, messages, tools, max_tokens))
 
     def _tools_one(self, model: str, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> dict:
-        kwargs: dict[str, Any] = dict(model=model, temperature=0.1, max_tokens=max_tokens, messages=messages)
+        kwargs: dict[str, Any] = dict(model=model, temperature=0.1, messages=messages, **self._tuned(model, max_tokens))
         if tools:
             kwargs.update(tools=tools, tool_choice="auto")
         msg = self.client.chat.completions.create(**kwargs).choices[0].message

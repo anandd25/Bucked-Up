@@ -79,3 +79,26 @@ def test_failure_during_a_chat_is_shown_on_that_answer(client):
     r = client.post(f"{B}/copilot/chat", json={"message": "how much did I spend on food this month?"}, headers=auth()).json()
     assert r["mode"] == "deterministic" and r["intent"] == "spend_query"  # still answered, rule-based
     assert r["llm"]["configured"] is True and r["llm"]["used"] is False and "401" in r["llm"]["issue"]
+
+
+def test_gpt_oss_is_the_default_and_gets_reasoning_headroom():
+    from app.config import Settings
+    s = Settings(_env_file=None)
+    assert s.groq_model == "openai/gpt-oss-120b" and s.groq_fallback_model == "llama-3.3-70b-versatile"
+    seen = []
+
+    def create(**kw):
+        seen.append(kw)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="ok", tool_calls=None))])
+
+    llm = GroqLLM("gsk_dummy", s.groq_model, s.groq_fallback_model)
+    llm.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    llm.complete("s", "u", max_tokens=220)
+    llm.chat_tools([{"role": "user", "content": "hi"}], None, max_tokens=700)
+    assert all(k["model"] == "openai/gpt-oss-120b" and k["reasoning_effort"] == "low" for k in seen)
+    assert seen[0]["max_tokens"] == 1020 and seen[1]["max_tokens"] == 1500  # thinking tokens count toward the limit
+    seen.clear()
+    llm2 = GroqLLM("gsk_dummy", "llama-3.3-70b-versatile", "llama-3.1-8b-instant")
+    llm2.client = llm.client
+    llm2.complete("s", "u", max_tokens=220)
+    assert "reasoning_effort" not in seen[0] and seen[0]["max_tokens"] == 220  # llama models are left as they were
