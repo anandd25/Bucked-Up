@@ -19,7 +19,7 @@ A FastAPI service behind the UPI Spend Copilot. It follows the agentic architect
 |---|---|
 | API | FastAPI, sync endpoints (run in FastAPI's threadpool) |
 | Orchestration | LangGraph: observe → understand → delegate → verify → (re-plan) → compose → update |
-| LLM | Groq (`openai/gpt-oss-120b`, fallback `llama-3.3-70b-versatile`) |
+| LLM | Groq (`openai/gpt-oss-120b`, then `llama-3.3-70b-versatile`), with Gemini (`gemini-3.8-flash`, then `gemini-3.1-flash-lite`) as the fallback provider |
 | Database and auth | Supabase (Postgres, Row Level Security, Supabase Auth) |
 | Cache, rate limits, idempotency | Redis |
 | RAG memory | Pinecone with hosted pre-trained embeddings (`multilingual-e5-large`, 1024 dims) |
@@ -218,6 +218,12 @@ Open `backend\.env` in the editor and fill in values as below. Do not add quotes
    GROQ_API_KEY=gsk_xxxxxxxxxxxxxxxx
    ```
    Leave `GROQ_MODEL` (`openai/gpt-oss-120b`) and `GROQ_FALLBACK_MODEL` as they are. If you set them on Render, they override these defaults.
+
+### 8.1b Gemini (fallback LLM). Free tier
+1. Go to https://aistudio.google.com/apikey and create an API key. Never paste it into chat, code or git.
+2. In `.env` (and in Render, under Environment): `GEMINI_API_KEY=...`
+3. The copilot tries Groq first. If Groq fails (bad key, rate limit, outage) or has no key, Gemini answers, and the chat shows a note saying which provider failed. `LLM_BACKEND=groq` or `gemini` forces one provider.
+4. Free-tier prompts may be used by Google to improve its products (outside the EEA, Switzerland and the UK). VPAs and phone numbers are already masked before any LLM call, but treat the free tier as non-private.
 
 ### 8.2 Pinecone (RAG memory). Free Starter plan
 1. Go to https://app.pinecone.io and sign up.

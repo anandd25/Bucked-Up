@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     storage_backend: Literal["auto", "supabase", "memory"] = "auto"
     cache_backend: Literal["auto", "redis", "memory"] = "auto"
     vector_backend: Literal["auto", "pinecone", "memory"] = "auto"
-    llm_backend: Literal["auto", "groq", "none"] = "auto"
+    llm_backend: Literal["auto", "groq", "gemini", "none"] = "auto"  # auto = Groq first, Gemini as fallback, for whichever keys are set
     auth_mode: Literal["supabase", "dev"] = "supabase"
 
     # Supabase (service-role key stays on the server only)
@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     groq_model: str = "openai/gpt-oss-120b"
     groq_fallback_model: str = "llama-3.3-70b-versatile"
     llm_timeout_s: float = 20.0
+
+    # Gemini (Interactions API), used as the fallback when Groq fails or is not configured
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_fallback_model: str = "gemini-3.1-flash-lite"
+    gemini_api_revision: str = "2026-05-20"  # pins the response format; set empty to use Google's latest
 
     # Pinecone (RAG over merchant memory)
     pinecone_api_key: str = ""
@@ -78,6 +84,12 @@ class Settings(BaseSettings):
         if self.llm_backend == "auto":
             return bool(self.groq_api_key)
         return self.llm_backend == "groq"
+
+    @property
+    def use_gemini(self) -> bool:
+        if self.llm_backend == "auto":
+            return bool(self.gemini_api_key)
+        return self.llm_backend == "gemini"
 
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":

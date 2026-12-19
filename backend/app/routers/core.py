@@ -30,7 +30,8 @@ def readyz(request: Request):
     ready = checks["storage"]  # cache, vectors and the LLM degrade gracefully, storage does not
     llm = s.c.llm.status() if hasattr(s.c.llm, "status") else {"configured": bool(s.c.llm.available), "ok": True, "issue": None}
     return {"status": "ready" if ready else "degraded", "checks": checks, "backends": s.c.backends(),
-            "llm": "configured" if s.c.llm.available else "disabled (rule-based mode)", "llm_issue": llm["issue"]}
+            "llm": "configured" if s.c.llm.available else "disabled (rule-based mode)", "llm_issue": llm["issue"],
+            "llm_providers": llm.get("providers", [])}
 
 
 @router.get("/copilot/status")

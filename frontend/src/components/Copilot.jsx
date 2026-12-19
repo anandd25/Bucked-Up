@@ -79,7 +79,7 @@ export default function Copilot({ refreshAll }) {
       const res = await api.chat(t, history);
       if (!res || typeof res !== "object") throw new Error("The server sent an empty reply. Check that VITE_API_URL points to the backend, not this website.");
       const info = res.llm && typeof res.llm === "object" ? res.llm : null;
-      if (info) setLlm({ configured: !!info.configured, ok: !info.issue, issue: typeof info.issue === "string" ? info.issue : null });
+      if (info) setLlm({ configured: !!info.configured, ok: !info.issue, issue: typeof info.issue === "string" ? info.issue : null, recovered: !!info.recovered });
       setMsgs((m) => [
         ...m,
         {
@@ -124,8 +124,11 @@ export default function Copilot({ refreshAll }) {
         <div className="llm-warn" role="status">
           <Icon name="bell" size={16} />
           <div>
-            <b>{llm.configured ? "AI model issue" : "AI model off"}</b>
-            <div>{llm.issue || "Groq is not configured on the server."} Answers still work in rule-based mode, with the same verified numbers.</div>
+            <b>{llm.configured ? (llm.recovered ? "AI model fallback" : "AI model issue") : "AI model off"}</b>
+            <div>
+              {llm.issue || "No AI model is configured on the server."}
+              {!llm.recovered && " Answers still work in rule-based mode, with the same verified numbers."}
+            </div>
           </div>
         </div>
       )}
@@ -134,7 +137,7 @@ export default function Copilot({ refreshAll }) {
           <div key={i} className={m.role === "user" ? "bubble user" : "bubble ai"}>
             <div style={{ whiteSpace: "pre-wrap" }}>{asText(m.text, "")}</div>
             {m.results?.map((t, j) => <ResultTable key={j} table={t} />)}
-            {m.llmIssue && <div className="llm-warn"><b>Groq:</b> {m.llmIssue}</div>}
+            {m.llmIssue && <div className="llm-warn"><b>AI model:</b> {m.llmIssue}</div>}
             {m.trace?.length > 0 && (
               <details className="trace">
                 <summary>{m.agents?.length ? `Agents: ${m.agents.join(" · ")}` : "Agent steps"}</summary>

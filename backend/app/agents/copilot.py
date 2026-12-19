@@ -625,11 +625,12 @@ class Copilot:
         """What the chat shows about Groq: off, failing (with the reason), or fine. A policy refusal never needs the LLM."""
         llm = self.c.llm
         if not llm.available:
-            return {"configured": False, "used": False, "issue": NOT_CONFIGURED}
+            return {"configured": False, "used": False, "issue": NOT_CONFIGURED, "recovered": False}
         used = str(final.get("mode") or "").startswith(("llm", "agentic"))
         issue = None
         if getattr(llm, "error_count", 0) > errors_before:
-            issue = getattr(llm, "last_error", None) or "Groq didn't respond."
+            issue = getattr(llm, "last_error", None) or "The AI model didn't respond."
         elif not used and final.get("mode") != "policy" and any(st.get("step") == "fallback" for st in final.get("steps", [])):
-            issue = "Groq didn't respond, so this answer used rule-based mode."
-        return {"configured": True, "used": used, "issue": issue}
+            issue = "The AI model didn't respond, so this answer used rule-based mode."
+        # recovered: a provider failed during this message but another one (e.g. Gemini after Groq) still answered
+        return {"configured": True, "used": used, "issue": issue, "recovered": bool(issue and used)}

@@ -28,6 +28,8 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false          # fallback LLM when Groq fails or has no key
       - key: PINECONE_API_KEY
         sync: false
       - key: PINECONE_INDEX

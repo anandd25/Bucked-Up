@@ -75,7 +75,7 @@ class Args(BaseModel):
     @field_validator("category", check_fields=False)
     @classmethod
     def check_category(cls, v):
-        return _category(v, allow_income=cls.__name__ != "SetBudgetArgs")
+        return _category(v, allow_income=cls.__name__ not in ("SetBudgetArgs", "CutItem"))
 
 
 class RangeArgs(Args):
@@ -124,23 +124,18 @@ class HorizonArgs(Args):
     horizon_days: int = Field(30, ge=7, le=90)
 
 
+class CutItem(Args):
+    category: str = Field(description=f"One of {[c for c in CATEGORIES if c != 'Income']}")
+    percent: float = Field(ge=0, le=100, description="How much to cut this category's spending, 0 to 100")
+
+
 class WhatIfArgs(Args):
-    category_cuts_pct: dict[str, float] = Field(default_factory=dict, description="e.g. {\"Entertainment\": 50} to cut 50%")
+    cuts: list[CutItem] = Field(default_factory=list, max_length=8, description="Category spending cuts, e.g. Entertainment by 50 percent")
     extra_expense_amount: float | None = Field(None, gt=0, le=1e9, description="A one-off purchase to test")
     extra_expense_label: str | None = Field(None, max_length=40)
     extra_expense_date: date | None = None
     income_change_pct: float = Field(0, ge=-100, le=100)
     horizon_days: int = Field(30, ge=7, le=90)
-
-    @field_validator("category_cuts_pct")
-    @classmethod
-    def _cuts(cls, v):
-        out = {}
-        for k, pct in (v or {}).items():
-            if not 0 <= float(pct) <= 100:
-                raise ValueError("cut percentages must be between 0 and 100")
-            out[_category(k, allow_income=False)] = float(pct)
-        return out
 
 
 class SetBudgetArgs(Args):
@@ -586,9 +581,10 @@ def forecast_balance(ctx: Ctx, uid: str, a: HorizonArgs) -> dict:
 def what_if(ctx: Ctx, uid: str, a: WhatIfArgs) -> dict:
     extra = [{"date": (a.extra_expense_date or ctx.today + timedelta(days=7)).isoformat(), "amount": a.extra_expense_amount,
               "label": a.extra_expense_label or "purchase"}] if a.extra_expense_amount else []
-    if not (a.category_cuts_pct or extra or a.income_change_pct):
-        raise ToolError("Give at least one change: category_cuts_pct, extra_expense_amount or income_change_pct.")
-    sc = ScenarioIn(category_cuts_pct=a.category_cuts_pct, extra_expenses=extra, income_change_pct=a.income_change_pct, horizon_days=a.horizon_days)
+    cuts = {c.category: c.percent for c in a.cuts}
+    if not (cuts or extra or a.income_change_pct):
+        raise ToolError("Give at least one change: cuts, extra_expense_amount or income_change_pct.")
+    sc = ScenarioIn(category_cuts_pct=cuts, extra_expenses=extra, income_change_pct=a.income_change_pct, horizon_days=a.horizon_days)
     w = fc.what_if(ctx.ledger.all(uid), ctx.ledger.profile(uid), ctx.planning.recurring(uid), ctx.today, sc)
     if w["baseline"]["needs_opening_balance"]:
         return {"data": {"needs_opening_balance": True}, "text": "To run what-if scenarios I need your current balance. Add it in your profile first."}

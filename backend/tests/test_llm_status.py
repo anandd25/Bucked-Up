@@ -19,7 +19,7 @@ class HttpErr(Exception):
 
 def test_not_configured_is_reported_on_chat_and_status(client):
     r = client.post(f"{B}/copilot/chat", json={"message": "hi"}, headers=auth()).json()
-    assert r["llm"] == {"configured": False, "used": False, "issue": NOT_CONFIGURED}
+    assert r["llm"] == {"configured": False, "used": False, "issue": NOT_CONFIGURED, "recovered": False}
     s = client.get(f"{B}/copilot/status", headers=auth()).json()["llm"]
     assert s["configured"] is False and s["issue"] == NOT_CONFIGURED
     assert client.get("/readyz").json()["llm_issue"] == NOT_CONFIGURED
@@ -52,7 +52,7 @@ def test_groq_gateway_records_the_last_failure_and_clears_it_on_success():
     ok = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="hello", tool_calls=None))])
     llm.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kw: ok)))
     llm.breaker = type(llm.breaker)("groq-test", threshold=4, reset_s=30)
-    assert llm.complete("s", "u") == "hello" and llm.status() == {"configured": True, "ok": True, "issue": None}
+    assert llm.complete("s", "u") == "hello" and llm.status()["ok"] is True and llm.status()["issue"] is None
 
 
 def test_failure_during_a_chat_is_shown_on_that_answer(client):
