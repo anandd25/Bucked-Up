@@ -77,17 +77,66 @@ def test_function_calling_round_trip_keeps_thought_signatures_and_results():
     assert second["tools"] and all(t["type"] == "function" and "name" in t and "function" not in t for t in second["tools"])
 
 
-def test_history_from_another_provider_is_translated_and_tools_are_redeclared():
+def test_tool_calls_made_by_another_provider_are_sent_as_text_not_unsigned_function_calls():
+    """Gemini rejects function calls without its own thought_signature (HTTP 400), so Groq's calls must not be replayed as such."""
     bodies = []
     llm = gemini(lambda req: (bodies.append(json.loads(req.content)), reply([model_output("ok")]))[1])
-    llm.chat_tools([{"role": "user", "content": "q"}], specs())  # declares the tools once
-    groq_style = [{"role": "user", "content": "q"},
-                  {"role": "assistant", "content": None, "tool_calls": [{"id": "call_g", "type": "function", "function": {"name": "budget_status", "arguments": "{}"}}]},
-                  {"role": "tool", "tool_call_id": "call_g", "content": "{}"}]
-    llm.chat_tools(groq_style, None)  # final turn without tools, as the orchestrator does
-    b = bodies[1]
-    assert {"type": "function_call", "id": "call_g", "name": "budget_status", "arguments": {}} in b["input"]
-    assert b["tools"] and b["generation_config"]["tool_choice"] == "none"
+    groq_style = [{"role": "system", "content": "SYS"}, {"role": "user", "content": "q"},
+                  {"role": "assistant", "content": None, "tool_calls": [
+                      {"id": "call_g1", "type": "function", "function": {"name": "budget_status", "arguments": "{}"}},
+                      {"id": "call_g2", "type": "function", "function": {"name": "goal_plan", "arguments": "{}"}}]},
+                  {"role": "tool", "tool_call_id": "call_g1", "content": '{"result": {"budgets": []}}'},
+                  {"role": "tool", "tool_call_id": "call_g2", "content": '{"result": {"goals": []}}'}]
+    assert llm.chat_tools(groq_style, specs())["content"] == "ok"
+    steps = bodies[0]["input"]
+    assert not any(s["type"] in ("function_call", "function_result") for s in steps)
+    assert [s["type"] for s in steps] == ["user_input", "model_output", "user_input"]  # results merged into one user turn
+    assert "[Called tool budget_status with {}]" in steps[1]["content"][0]["text"] and "[Called tool goal_plan" in steps[1]["content"][0]["text"]
+    assert steps[2]["content"].count("[Result of tool") == 2 and '"budgets": []' in steps[2]["content"]
+    assert bodies[0]["tools"]  # new calls are still possible; Gemini will sign those itself
+
+
+def test_gemini_calls_stay_real_function_calls_and_later_foreign_ones_become_text():
+    bodies = []
+    call = {"type": "function_call", "id": "gem_1", "name": "search_transactions", "arguments": {"text": "x"}}
+    thought = {"type": "thought", "signature": "SIG"}
+
+    def handler(req):
+        bodies.append(json.loads(req.content))
+        return reply([thought, call], "requires_action") if len(bodies) == 1 else reply([model_output("ok")])
+
+    llm = gemini(handler)
+    first = llm.chat_tools([{"role": "user", "content": "q"}], specs())
+    gid = first["tool_calls"][0]["id"]
+    assert gid == "gem_1"
+    history = [{"role": "user", "content": "q"},
+               {"role": "assistant", "content": None, "tool_calls": [{"id": gid, "type": "function", "function": {"name": "search_transactions", "arguments": "{}"}}]},
+               {"role": "tool", "tool_call_id": gid, "content": "{}"},
+               {"role": "assistant", "content": None, "tool_calls": [{"id": "call_groq", "type": "function", "function": {"name": "budget_status", "arguments": "{}"}}]},
+               {"role": "tool", "tool_call_id": "call_groq", "content": "{}"}]
+    llm.chat_tools(history, specs())
+    types = [s["type"] for s in bodies[1]["input"]]
+    assert types == ["user_input", "thought", "function_call", "function_result", "model_output", "user_input"]
+    assert thought in bodies[1]["input"] and call in bodies[1]["input"]  # Gemini's own steps, signature intact
+
+
+def test_gemini_call_ids_are_unique_when_the_api_omits_them():
+    llm = gemini(lambda req: reply([{"type": "function_call", "name": "budget_status", "arguments": {}}], "requires_action"))
+    a = llm.chat_tools([{"role": "user", "content": "q"}], specs())["tool_calls"][0]["id"]
+    b = llm.chat_tools([{"role": "user", "content": "q"}], specs())["tool_calls"][0]["id"]
+    assert a != b and a.startswith("gemini_")
+
+
+def test_final_turn_without_tools_still_declares_them_when_gemini_calls_are_in_the_history():
+    bodies = []
+    call = {"type": "function_call", "id": "gem_9", "name": "budget_status", "arguments": {}}
+    llm = gemini(lambda req: (bodies.append(json.loads(req.content)), reply([call], "requires_action") if len(bodies) == 1 else reply([model_output("ok")]))[1])
+    first = llm.chat_tools([{"role": "user", "content": "q"}], specs())
+    msgs = [{"role": "user", "content": "q"},
+            {"role": "assistant", "content": None, "tool_calls": [{"id": first["tool_calls"][0]["id"], "type": "function", "function": {"name": "budget_status", "arguments": "{}"}}]},
+            {"role": "tool", "tool_call_id": "gem_9", "content": "{}"}]
+    llm.chat_tools(msgs, None)
+    assert bodies[1]["tools"] and bodies[1]["generation_config"]["tool_choice"] == "none"
 
 
 def test_schemas_are_reduced_to_what_gemini_accepts():

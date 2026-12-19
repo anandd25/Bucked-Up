@@ -11,6 +11,7 @@ Messages and tool specs use the OpenAI-style shape; the Gemini adapter translate
 import json
 import logging
 import re
+import uuid
 from collections import OrderedDict
 from typing import Any, Protocol
 
@@ -279,8 +280,8 @@ class GeminiLLM(_Gateway):
             body["generation_config"]["tool_choice"] = "none"
         data = self._with_fallback(lambda m: self._post(m, body))
         out_steps = data.get("steps") or []
-        calls = [{"id": s.get("id") or f"call_{i}", "name": s.get("name", ""), "arguments": json.dumps(s.get("arguments") or {})}
-                 for i, s in enumerate(x for x in out_steps if x.get("type") == "function_call")]
+        calls = [{"id": s.get("id") or f"gemini_{uuid.uuid4().hex[:12]}", "name": s.get("name", ""), "arguments": json.dumps(s.get("arguments") or {})}
+                 for s in out_steps if s.get("type") == "function_call"]
         for c in calls:
             self._raw[c["id"]] = out_steps
         while len(self._raw) > 256:
@@ -298,9 +299,20 @@ class GeminiLLM(_Gateway):
         return out
 
     def _to_steps(self, messages: list[dict]) -> tuple[str, list[dict]]:
+        """OpenAI-style messages -> Interactions steps.
+
+        Gemini only accepts function calls that carry its own signed thought_signature, so a tool exchange is replayed as real
+        function_call / function_result steps only when Gemini made it (we kept its exact steps). A tool exchange made by another
+        provider (Groq answered the earlier rounds, then failed) is passed as plain text instead: the model still sees what was
+        called and what came back, without a call it would reject.
+        """
         system, steps, names = [], [], {}
+        plain: set[str] = set()  # call ids whose exchange is replayed as text
+        flat_user: dict | None = None  # the user_input step collecting consecutive plain tool results
         for m in messages:
             role, content = m.get("role"), m.get("content")
+            if role != "tool":
+                flat_user = None
             if role == "system":
                 system.append(str(content or ""))
             elif role == "user":
@@ -314,16 +326,24 @@ class GeminiLLM(_Gateway):
                     if raw:  # exactly what Gemini returned, thought signatures included
                         steps.extend(raw)
                         continue
-                    if content:
-                        steps.append({"type": "model_output", "content": [{"type": "text", "text": str(content)}]})
-                    steps.extend({"type": "function_call", "id": c["id"], "name": c["function"]["name"],
-                                  "arguments": _loads(c["function"].get("arguments"))} for c in calls)
+                    plain.update(c["id"] for c in calls)
+                    said = "\n".join(filter(None, [str(content or "").strip(), *(
+                        f"[Called tool {c['function']['name']} with {json.dumps(_loads(c['function'].get('arguments')))}]" for c in calls)]))
+                    steps.append({"type": "model_output", "content": [{"type": "text", "text": said}]})
                 elif content:
                     steps.append({"type": "model_output", "content": [{"type": "text", "text": str(content)}]})
             elif role == "tool":
                 cid = m.get("tool_call_id", "")
-                steps.append({"type": "function_result", "name": names.get(cid, "tool"), "call_id": cid,
-                              "result": [{"type": "text", "text": str(content or "")}]})
+                if cid in plain:
+                    line = f"[Result of tool {names.get(cid, 'tool')}]: {content or ''}"
+                    if flat_user is None:
+                        flat_user = {"type": "user_input", "content": line}
+                        steps.append(flat_user)
+                    else:
+                        flat_user["content"] += "\n" + line
+                else:
+                    steps.append({"type": "function_result", "name": names.get(cid, "tool"), "call_id": cid,
+                                  "result": [{"type": "text", "text": str(content or "")}]})
         return "\n\n".join(s for s in system if s), steps
 
 
