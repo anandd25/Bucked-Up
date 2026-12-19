@@ -12,7 +12,6 @@ Rules every tool follows:
 """
 import json
 import logging
-import re
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -210,22 +209,6 @@ def _lines(rows: list[dict], n: int = 5) -> str:
 
 def _sum(rows: list[dict], direction: str) -> Decimal:
     return analysis.q2(sum((r["amount"] for r in rows if r["direction"] == direction), Decimal(0)))
-
-
-GENERIC_WORDS = {"upi", "india", "pvt", "ltd", "limited", "the", "and", "pay", "payment", "payments", "bill", "bills", "store", "shop",
-                 "online", "services", "service", "order", "bank", "corp", "for", "from", "with", "money", "unknown", "merchant",
-                 "hdfc", "icici", "axis", "sbi", "yes", "rent", "salary", "transfer", "recharge"}
-
-
-def find_merchant_in_text(txns: list[dict], text: str) -> str | None:
-    """A merchant from the user's own ledger named in the message ("how much on swiggy?"). Used by the rule-based fallback."""
-    words = set(re.findall(r"[a-z0-9]+", (text or "").lower()))
-    best: tuple[int, str] | None = None
-    for t in sorted(txns, key=lambda x: x["txn_date"]):
-        toks = [w for w in re.findall(r"[a-z]+", t["merchant"].lower()) if len(w) >= 3 and w not in GENERIC_WORDS]
-        if toks and toks[0] in words and (best is None or len(toks[0]) >= best[0]):
-            best = (len(toks[0]), t["merchant"])
-    return best[1] if best else None
 
 
 # ====================================================================== registry

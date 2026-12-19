@@ -1,40 +1,13 @@
-"""The six-agent tool registry and the tool-calling orchestrator (with a scripted LLM), plus the rule-based fallback."""
+"""The six-agent tool registry and the tool-calling orchestrator (with a scripted LLM)."""
 import json
 from decimal import Decimal
 
+from app.agents.copilot import UNAVAILABLE
 from app.agents.tools import AGENTS, TOOLS, Ctx, run_tool, specs
 from app.domain.fmt import inr
-from app.infra.llm import LLMUnavailable
-from tests.conftest import TODAY, auth
+from conftest import TODAY, FakeToolLLM, auth, call, last_tool
 
 B = "/api/v1"
-
-
-class FakeToolLLM:
-    """Scripted function-calling model. Each script step is a dict or a function(messages) -> dict."""
-    available = True
-    supports_tools = True
-
-    def __init__(self, script=None, fail=False):
-        self.script, self.fail, self.calls = list(script or []), fail, []
-
-    def complete(self, system, user, *, json_mode=False, max_tokens=600):
-        raise LLMUnavailable("not used in these tests")
-
-    def chat_tools(self, messages, tools=None, *, max_tokens=700):
-        self.calls.append(([dict(m) for m in messages], tools))
-        if self.fail:
-            raise LLMUnavailable("down")
-        step = self.script.pop(0) if self.script else {"content": "Done.", "tool_calls": []}
-        return step(messages) if callable(step) else step
-
-
-def call(name, args, cid="c1"):
-    return {"content": "", "tool_calls": [{"id": cid, "name": name, "arguments": json.dumps(args)}]}
-
-
-def last_tool(messages):
-    return json.loads(next(m for m in reversed(messages) if m["role"] == "tool")["content"])
 
 
 def services(client):
@@ -94,21 +67,6 @@ def test_search_and_compare_tools_compute_exact_numbers(client, imported):
     cmp_ = run_tool(ctx, "alice1", "compare_periods", {"period_a": "this_month", "period_b": "last_month", "category": "Food"})
     d = cmp_["data"]
     assert Decimal(str(d["difference"])) == Decimal(str(d["spent_a"])) - Decimal(str(d["spent_b"]))
-
-
-# ---------------------------------------------------------------- rule-based fallback (no LLM) reaches the same tools
-def test_rule_path_answers_data_questions(client, imported):
-    r = chat(client, "show my 5 largest expenses")
-    assert r["intent"] == "search_transactions" and len(r["results"][0]["rows"]) == 5
-    assert r["results"][0]["rows"][0]["merchant"].lower().startswith("croma")
-    m = chat(client, "how much did I spend on swiggy this month?")
-    assert m["facts"]["merchant"] and "Swiggy" in m["reply"]
-    assert chat(client, "where do I spend the most?")["intent"] == "top_merchants"
-    c = chat(client, "compare this month with last month")
-    assert c["intent"] == "compare_periods" and "vs" in c["reply"]
-    assert chat(client, "what needs review?")["intent"] == "review_queue"
-    above = chat(client, "show uber payments above 200")
-    assert above["intent"] == "search_transactions" and all(row["amount"] >= 200 for row in above["results"][0]["rows"])
 
 
 # ---------------------------------------------------------------- agentic path
@@ -177,12 +135,12 @@ def test_agentic_unknown_or_payment_tools_are_refused(client, imported):
     assert r["proposals"] == [] and any("Unknown tool" in s["detail"] for s in r["steps"])
 
 
-def test_agentic_falls_back_to_rules_when_llm_is_down(client, imported):
+def test_copilot_says_unavailable_when_the_llm_is_down(client, imported):
     svc = services(client)
     svc.c.llm = FakeToolLLM(fail=True)
     r = svc.copilot.chat("alice1", "How much did I spend on food this month?")
-    assert r["intent"] == "spend_query" and r["mode"] == "deterministic" and "on Food this month" in r["reply"]
-    assert any(s["step"] == "fallback" for s in r["steps"])
+    assert r["reply"] == UNAVAILABLE and r["mode"] == "unavailable" and r["proposals"] == [] and r["facts"] == {}
+    assert any(s["step"] == "unavailable" for s in r["steps"])
 
 
 def test_agentic_tool_budget_is_enforced(client, imported):

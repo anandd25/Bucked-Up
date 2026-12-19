@@ -77,7 +77,7 @@ def test_failure_during_a_chat_is_shown_on_that_answer(client):
 
     svc.c.llm = FailingGroq()
     r = client.post(f"{B}/copilot/chat", json={"message": "how much did I spend on food this month?"}, headers=auth()).json()
-    assert r["mode"] == "deterministic" and r["intent"] == "spend_query"  # still answered, rule-based
+    assert r["mode"] == "unavailable" and r["reply"] == "AI services are temporarily unavailable. Please try again in a moment."
     assert r["llm"]["configured"] is True and r["llm"]["used"] is False and "401" in r["llm"]["issue"]
 
 

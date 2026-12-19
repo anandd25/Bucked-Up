@@ -49,7 +49,7 @@ Bucked-Up/
 | Hosting (frontend) | Vercel | Static hosting, CSP and security headers |
 | API | FastAPI, Pydantic v2, uvicorn, httpx | HTTP endpoints, validation |
 | Orchestration | LangGraph | Copilot state machine |
-| LLM | Groq: `openai/gpt-oss-120b`, fallback `llama-3.3-70b-versatile` | Intent parsing, low-confidence category check, wording replies |
+| LLM | Groq: `openai/gpt-oss-120b`, then `llama-3.3-70b-versatile`; Gemini (`gemini-3.8-flash`, `gemini-3.1-flash-lite`) as the fallback provider | Copilot planning with tools, low-confidence category check, wording replies |
 | Database and auth | Supabase (Postgres, Row Level Security, Supabase Auth) | Persistent data, login |
 | Cache | Redis (Upstash or local) | Result cache, rate limits, idempotency, locks |
 | Vector memory | Pinecone with hosted `multilingual-e5-large` (1024 dims, cosine) | Merchant memory for categorisation (RAG) |
@@ -88,7 +88,7 @@ flowchart TB
     subgraph Agents
       CP[agents/copilot.py<br/>LangGraph orchestrator]
       GR[agents/guardrail.py]
-      IN[agents/intents.py]
+      TL[agents/tools.py<br/>tool registry]
     end
     subgraph Services
       LG[ledger.py]
@@ -130,7 +130,7 @@ Dependencies point downward. The domain layer holds the math and rules, so it is
 | Storage | `SupabaseRepo` | `MemoryRepo` | The request errors. Data is never dropped silently. |
 | Cache | `RedisCache` | `MemoryCache` | Treated as a cache miss. Rate limiter allows the request. |
 | Vectors | `PineconeVectors` | `MemoryVectors` (hashed character n-grams) | Memory step is skipped. |
-| LLM | `GroqLLM` | `NullLLM` | Rule-based intents and template replies. |
+| LLM | `GroqLLM`, then `GeminiLLM` as the fallback (`FallbackLLM`) | `NullLLM` | The copilot says AI services are temporarily unavailable. Categorisation still uses its built-in rules. |
 
 Every call to an outside service goes through `core/resilience.py`: retry with exponential backoff and jitter, plus a circuit breaker (closed, open after N consecutive failures, half-open after a reset time). One slow dependency cannot freeze the API.
 
@@ -337,44 +337,31 @@ flowchart TD
 - Merchant text is masked before it goes to the LLM, and the prompt tells the model the merchant string is data, not instructions.
 - **Learning:** when a user corrects a category (`PATCH /transactions/{id}/category`), the API updates matching rows, saves a `merchant_rules` entry, and writes the merchant into the user's Pinecone namespace. The same or a similar merchant then resolves correctly next time.
 
-### 6.3 The copilot (`agents/copilot.py`)
+### 6.3 The copilot (`agents/copilot.py`, `agents/tools.py`)
 
-`POST /api/v1/copilot/chat` runs a LangGraph state machine:
+`POST /api/v1/copilot/chat` runs a small LangGraph state machine. **There is no rule-based fallback**: if no AI model is available the user is told so.
 
 ```mermaid
 flowchart TD
     S([Start]) --> O[observe<br/>guardrail check]
-    O -- "blocked" --> C[compose]
-    O -- "allowed" --> U[understand<br/>find intent]
-    U --> DL[delegate<br/>run a specialised agent]
-    DL --> V[verify]
-    V -- ok --> C
-    V -- clarify --> C
-    V -- "retry (max 2)" --> RP[replan<br/>force rule-based intent]
-    RP --> U
-    C --> E([End: reply + proposals + steps])
+    O -- "blocked" --> E([End: policy refusal])
+    O -- "allowed" --> A[agentic<br/>LLM plans with tools<br/>Verifier checks]
+    A -- "verified answer" --> E2([End: reply + proposals + steps])
+    A -- "no model / failed / unverifiable" --> N[unavailable]
+    N --> E3([End: AI services temporarily unavailable])
 ```
 
 **Steps**
 
-1. **observe (guardrail):** regex checks, no LLM. Messages containing secrets (UPI PIN, OTP, CVV, password, card number) with digits get a refusal. Messages asking to pay, transfer or send money get a refusal, unless they are clearly about the past ("how much did I pay").
-2. **understand:** the LLM turns the message into a JSON intent (schema-validated with Pydantic). If the LLM is off, fails or returns invalid JSON, `rule_intent` uses regex and keyword rules. The user message is sent to the LLM with PII masked and treated as untrusted data. If the classifier returns `payment_request`, the request is blocked even if the regex missed it.
-3. **delegate:** the intent routes to one of four agents:
+1. **observe (guardrail):** regex checks, no LLM. Messages containing secrets (UPI PIN, OTP, CVV, password, card number) with digits get a refusal. Messages asking to pay, transfer or send money get a refusal, unless they are clearly about the past ("how much did I pay"). This works even when no AI model is available.
+2. **agentic:** the LLM (Groq first, Gemini as the fallback) plans with function calling over the tool registry in `agents/tools.py`: up to 8 tool calls over 5 rounds. Each tool belongs to one of the five working agents (Transaction Processing, Categorisation, Analysis & Anomaly, Budgeting & Goals, Reminder). The server injects the user id, validates every argument, and computes every number in Python/SQL. Tools named `propose_*` only create pending proposals.
+3. **Verifier & Guardrail (the sixth agent):** checks that every tool exists, totals reconcile (`check_ok`), and proposals use allow-listed types. The reply may only contain numbers that appear in tool results, the user's message or the earlier conversation. A reply with an invented number gets one rewrite request; if it still fails, the tools' own verified text is used, or the answer is withheld.
+4. **unavailable:** reached when no model is configured, every provider failed, or nothing could be verified. The reply is "AI services are temporarily unavailable. Please try again in a moment." (or, when nothing verifiable came back, "I couldn't verify an answer to that, so I won't guess."). No canned or guessed answer is given.
+5. After the graph finishes, `chat()` stores each proposal, writes `agent_runs` and `agent_steps` rows, and adds an audit entry.
 
-| Agent | Intents | Output |
-|---|---|---|
-| `analysis` | spend_query, summary, unusual, duplicates, recurring, forecast, what_if, health | Facts plus a template reply. `duplicates` also creates `mark_duplicate` proposals. |
-| `budgeting` | budget_status, set_budget, goal_plan | `set_budget` creates a proposal. |
-| `categorisation` | recategorise | Finds matching transactions, creates a `recategorise` proposal. |
-| `reminder` | add_reminder, upcoming_bills | `add_reminder` creates a `track_recurring` proposal. |
+The response contains `reply`, `intent` (`agentic`, `blocked`, `unavailable` or `unverified`), `mode`, `proposals`, `steps` (the agent trace shown in the UI), `facts`, `results` (tables of retrieved rows) and `llm` (whether the AI model is configured, used, and why it failed if it did).
 
-4. **verify:** checks that the agent's independent cross-check passed (for example, category total equals the sum computed a second way, and net equals credit minus debit). It also enforces that proposals use only allow-listed types. A failure triggers a re-plan with rules only. After two retries the user gets "I couldn't verify those numbers" and a request to rephrase.
-5. **compose:** if Groq is available, it rewrites the template reply in friendlier words. The draft is accepted only if **every amount, and every number of 100 or more, appears in the verified facts**. Otherwise the deterministic template is used. The reply `mode` is `llm`, `deterministic` or `policy`.
-6. After the graph finishes, `chat()` stores each proposal, writes `agent_runs` and `agent_steps` rows, and adds an audit entry.
-
-The response contains `reply`, `intent`, `mode`, `proposals`, `steps` (the agent trace shown in the UI) and `facts`.
-
-Example prompts: "how much did I spend on food this month?", "set Food budget to 6000", "recategorise Zomato as Entertainment", "what if I cut Entertainment by 50%?", "forecast my balance", "any duplicate payments?", "remind me about the electricity bill of 1850 on 2026-12-20".
+Example prompts: "how much did I spend on food this month?", "set Food budget to 6000", "recategorise Zomato as Entertainment", "what if I cut Entertainment by 50%?", "forecast my balance", "any duplicate payments?", "categorise my Other transactions".
 
 ### 6.4 Proposals: the human approval gate (`services/proposals.py`)
 

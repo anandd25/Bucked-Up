@@ -84,6 +84,8 @@ export default function Copilot({ refreshAll }) {
         ...m,
         {
           role: "ai",
+          // "no answer" replies stay out of the history sent with later questions
+          error: res.mode === "unavailable" || res.mode === "unverified",
           text: asText(res.reply, "The copilot returned no text. Please try again."),
           trace: Array.isArray(res.steps) ? res.steps.map(stepText) : [],
           agents: Array.isArray(res.steps) ? agentsOf(res.steps) : [],
@@ -127,7 +129,6 @@ export default function Copilot({ refreshAll }) {
             <b>{llm.configured ? (llm.recovered ? "AI model fallback" : "AI model issue") : "AI model off"}</b>
             <div>
               {llm.issue || "No AI model is configured on the server."}
-              {!llm.recovered && " Answers still work in rule-based mode, with the same verified numbers."}
             </div>
           </div>
         </div>

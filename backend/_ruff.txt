@@ -1,0 +1,121 @@
+﻿F401 [*] `re` imported but unused
+  --> app\agents\tools.py:15:8
+   |
+13 | import json
+14 | import logging
+15 | import re
+   |        ^^
+16 | from collections import defaultdict
+17 | from collections.abc import Callable
+   |
+help: Remove unused import: `re`
+   |
+14 | import logging
+   - import re
+15 | from collections import defaultdict
+   |
+
+F401 [*] `app.domain.analysis.add_months` imported but unused
+ --> app\domain\alerts.py:5:33
+  |
+3 | from decimal import Decimal
+4 |
+5 | from app.domain.analysis import add_months, anomalies, budget_status, recurring, suspect_duplicates
+  |                                 ^^^^^^^^^^
+6 | from app.infra.db import D
+  |
+help: Remove unused import: `app.domain.analysis.add_months`
+  |
+4 |
+  - from app.domain.analysis import add_months, anomalies, budget_status, recurring, suspect_duplicates
+5 + from app.domain.analysis import anomalies, budget_status, recurring, suspect_duplicates
+6 | from app.infra.db import D
+  |
+
+F401 [*] `decimal.Decimal` imported but unused
+ --> app\routers\finance.py:3:21
+  |
+1 | """Analytics, budgets, goals, recurring bills, alerts, copilot, proposals and audit endpoints."""
+2 | from datetime import date
+3 | from decimal import Decimal
+  |                     ^^^^^^^
+4 |
+5 | from fastapi import APIRouter, Depends, Header, Query
+  |
+help: Remove unused import: `decimal.Decimal`
+  |
+2 | from datetime import date
+  - from decimal import Decimal
+3 |
+  |
+
+F401 [*] `fastapi.Header` imported but unused
+ --> app\routers\finance.py:5:41
+  |
+3 | from decimal import Decimal
+4 |
+5 | from fastapi import APIRouter, Depends, Header, Query
+  |                                         ^^^^^^
+6 |
+7 | from app.core.errors import bad_request
+  |
+help: Remove unused import: `fastapi.Header`
+  |
+4 |
+  - from fastapi import APIRouter, Depends, Header, Query
+5 + from fastapi import APIRouter, Depends, Query
+6 |
+  |
+
+F401 [*] `app.domain.models.BudgetIn` imported but unused
+  --> app\services\planning.py:12:31
+   |
+10 | from app.domain.analysis import add_months
+11 | from app.domain.goals import plan_goals, typical_month
+12 | from app.domain.models import BudgetIn, GoalIn, RecurringIn
+   |                               ^^^^^^^^
+13 | from app.infra.db import D
+14 | from app.services.audit import Audit
+   |
+help: Remove unused import: `app.domain.models.BudgetIn`
+   |
+11 | from app.domain.goals import plan_goals, typical_month
+   - from app.domain.models import BudgetIn, GoalIn, RecurringIn
+12 + from app.domain.models import GoalIn, RecurringIn
+13 | from app.infra.db import D
+   |
+
+F401 [*] `typing.Literal` imported but unused
+  --> app\services\proposals.py:8:25
+   |
+ 6 | from datetime import datetime, timezone
+ 7 | from decimal import Decimal
+ 8 | from typing import Any, Literal
+   |                         ^^^^^^^
+ 9 |
+10 | from pydantic import BaseModel, Field, ValidationError
+   |
+help: Remove unused import: `typing.Literal`
+  |
+7 | from decimal import Decimal
+  - from typing import Any, Literal
+8 + from typing import Any
+9 |
+  |
+
+F401 [*] `io` imported but unused
+ --> tests\test_api.py:1:8
+  |
+1 | import io
+  |        ^^
+2 |
+3 | from conftest import SAMPLE, auth
+  |
+help: Remove unused import: `io`
+  |
+  - import io
+1 |
+  |
+
+Found 7 errors.
+[*] 7 fixable with `--fix`.

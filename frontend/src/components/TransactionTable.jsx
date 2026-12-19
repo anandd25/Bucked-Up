@@ -13,7 +13,7 @@ function AiCategorise({ txns, refreshTxns }) {
     try {
       const res = await api.aiCategorise();
       if (!res?.proposal) {
-        setState({ status: "done", msg: `Nothing to change: no better category was found.${res?.llm ? "" : " The AI validator (Groq) is off, so only built-in knowledge was used."}` });
+        setState({ status: "done", msg: `Nothing to change: no better category was found.${res?.llm ? "" : " The AI model is off, so only built-in merchant knowledge was used."}` });
       } else setState({ status: "ready", res });
     } catch (e) {
       setState({ status: "error", msg: e.message });

@@ -31,7 +31,7 @@ class LLM(Protocol):
     def complete(self, system: str, user: str, *, json_mode: bool = False, max_tokens: int = 600) -> str: ...
 
 
-NOT_CONFIGURED = "No AI model is configured on the server (GROQ_API_KEY and GEMINI_API_KEY are empty), so the copilot is using rule-based mode."
+NOT_CONFIGURED = "No AI model is configured on the server (GROQ_API_KEY and GEMINI_API_KEY are empty), so the copilot can't answer."
 _ENV = {"Groq": ("GROQ_API_KEY", "GROQ_MODEL and GROQ_FALLBACK_MODEL"), "Gemini": ("GEMINI_API_KEY", "GEMINI_MODEL and GEMINI_FALLBACK_MODEL")}
 _SECRET_RE = re.compile(r"(?:gsk_|AIza|AQ\.)[A-Za-z0-9_.\-]+")
 

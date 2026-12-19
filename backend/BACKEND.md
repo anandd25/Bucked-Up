@@ -56,13 +56,13 @@ backend/
 │  │   └─ audit.py         hash-chained audit log
 │  ├─ agents/
 │  │   ├─ guardrail.py     blocks payment and credential requests (regex, no LLM)
-│  │   ├─ intents.py       maps a message to an intent (rules first, LLM second)
+│  │   ├─ tools.py         the tool registry the LLM calls (five working agents)
 │  │   └─ copilot.py       the LangGraph orchestrator
 │  └─ routers/           HTTP endpoints (core.py, finance.py)
 ├─ supabase/migrations/0001_init.sql   tables, RLS policies, append-only audit trigger
 ├─ scripts/              seed_vectors.py, smoke.py, make_sample_statement.py, run_tests.ps1
 ├─ sample_data/          statement_sample.csv
-├─ tests/                103 offline tests
+├─ tests/                offline tests (scripted LLMs, in-memory backends)
 ├─ .env.example          every setting, documented
 ├─ Dockerfile, docker-compose.yml
 └─ requirements.txt, requirements-dev.txt
@@ -79,7 +79,7 @@ Each outside service has a real adapter and an in-memory fallback. The `*_BACKEN
 | Storage | Supabase | in-memory dict | request errors (data must not be lost silently) |
 | Cache | Redis | in-memory | treated as a cache miss, request still works |
 | Vectors | Pinecone | hashed n-gram memory | memory step skipped |
-| LLM | Groq | rule-based intents and template replies | rule-based mode |
+| LLM | Groq, then Gemini | none | the copilot replies "AI services are temporarily unavailable" (no rule-based answers). Category rules still work. |
 
 All calls to outside services go through retries with backoff and a circuit breaker (`core/resilience.py`), so one slow service does not freeze the API.
 
@@ -113,7 +113,7 @@ Order of attempts, stopping at the first confident answer:
 Rows imported before, or while Groq was off, can be re-run: `POST /transactions/ai-categorise` (Transactions page, "Suggest categories", or ask the copilot "categorise my Other transactions"). It returns the suggestions and ONE pending proposal; approving applies them, verifies them, and learns a rule for shops (never for a person's UPI handle). Your own corrections are never changed. When the user fixes a category with `PATCH /transactions/{id}/category`, the fix is saved as a rule and into vector memory, so the same merchant resolves correctly next time.
 
 ### 4.3a Six agents and the tool registry (`agents/tools.py`)
-When Groq is configured, the orchestrator plans with **function calling** over a registry of tools. Each tool belongs to one agent:
+The orchestrator plans with **function calling** over a registry of tools (Groq first, Gemini as the fallback). Each tool belongs to one agent:
 
 | Agent | Tools (read = looks up data, propose = prepares a change for approval) |
 |---|---|
@@ -124,21 +124,20 @@ When Groq is configured, the orchestrator plans with **function calling** over a
 | 5 Reminder | `upcoming_bills` (read); `propose_reminder`, `propose_mark_paid` |
 | 6 Verifier & Guardrail | Not callable. It checks every call: tool exists, arguments valid, totals reconcile, proposal type allow-listed, every number in the reply comes from a tool result |
 
-How one message runs: the model may call up to 8 tools over 5 rounds (for example "find my biggest payment, then move it to Other" = `search_transactions` then `propose_recategorise_transactions`). The server injects the user id, so a tool can only read that user's rows. If the reply quotes a number no tool returned, the verifier asks for one rewrite and otherwise uses the tools' own verified text. If Groq is down or anything fails, the rule-based pipeline below answers using the same tools.
+How one message runs: the model may call up to 8 tools over 5 rounds (for example "find my biggest payment, then move it to Other" = `search_transactions` then `propose_recategorise_transactions`). The server injects the user id, so a tool can only read that user's rows. If the reply quotes a number no tool returned, the verifier asks for one rewrite and otherwise uses the tools' own verified text. **There is no rule-based fallback**: if no AI model answers, the copilot replies "AI services are temporarily unavailable. Please try again in a moment." If a model answered but nothing could be verified, it says it can't verify an answer instead of guessing.
 
 Changes are never applied by the copilot. Every `propose_*` tool creates a pending proposal; the chat shows Approve / Reject; approval applies the change and re-reads it to verify. Retrieved rows are returned as `results` tables, shown under the reply.
 
 ### 4.3 The copilot (`agents/copilot.py`)
 `POST /api/v1/copilot/chat` runs this graph:
 
-1. **Guardrail**: payment, transfer and credential requests are refused immediately.
-2. **Understand**: find the intent (spend question, budget change, goal advice, forecast, ...). Rules first, Groq if rules fail.
-3. **Delegate**: call a read-only tool. The tool computes the numbers in SQL/Python.
-4. **Verify**: the draft reply is checked. Any number not found in the verified facts causes the reply to be rejected and a template reply is used.
-5. **Compose**: Groq words the answer, or a template does if Groq is off.
-6. **Update**: if a change is useful (for example a new budget limit) it becomes a **proposal**, not an action.
+1. **Guardrail** (`observe`): payment, transfer and credential requests are refused immediately. This is deterministic and works even with no AI model.
+2. **Agentic**: the LLM calls tools (section 4.3a) to read data and prepare changes. Every number comes from the tools.
+3. **Verifier**: checks tools, totals, proposal types and that the reply only quotes verified numbers.
+4. **Unavailable**: if there is no model, it failed, or nothing could be verified, the user gets a plain "temporarily unavailable" or "can't verify" message.
+5. **Update**: a useful change becomes a **proposal**, never an action.
 
-The LLM only picks the intent and phrases the reply. It never produces a figure that reaches the user.
+The response includes `llm`: whether an AI model is configured and used, and the reason when a provider failed. The chat shows it as a banner.
 
 ### 4.4 Proposals and the audit log
 - `GET /proposals` lists pending suggestions.

@@ -23,7 +23,7 @@ copy .env.example .env          # leave keys empty to run fully in memory
 # docs: http://localhost:8000/docs   (disabled when APP_ENV=production)
 ```
 
-With no keys set everything runs on in-memory fallbacks and rule-based intent parsing, which is how the tests run.
+With no keys set, storage, cache and vector memory run in memory. The copilot needs an AI model (Groq or Gemini key); without one it replies "AI services are temporarily unavailable". The tests use scripted models.
 `AUTH_MODE=dev` accepts `Authorization: Bearer dev:<any-user-id>` for local work. The app refuses to start in production with it.
 
 Try it: `curl -H "Authorization: Bearer dev:me" -F file=@sample_data/statement_sample.csv localhost:8000/api/v1/imports`,
@@ -48,7 +48,7 @@ Container: `docker compose up --build` (API + Redis).
 
 ## Reliability and security
 
-- Circuit breakers and retries with backoff around Supabase, Groq, Pinecone, Redis and the auth call. Redis down means cache misses, not errors. Groq down means rule-based intents and template replies. Pinecone down means the memory step is skipped.
+- Circuit breakers and retries with backoff around Supabase, Groq, Pinecone, Redis and the auth call. Redis down means cache misses, not errors. Groq down means Gemini answers; if both are down the copilot says AI services are temporarily unavailable. Pinecone down means the memory step is skipped.
 - Tenancy is enforced in the repository layer (every query is scoped by `user_id`) and again by Supabase RLS.
 - Per-IP and per-user rate limits, idempotency keys on import and approve, size limits, strict security headers, JSON logs with a `trace_id` (never raw descriptions or tokens).
 - Hash-chained, append-only audit log (`GET /audit/verify`). `DELETE /me/data` erases a user's data and vector memory (audit entries stay and hold no personal data).

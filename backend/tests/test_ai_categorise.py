@@ -90,14 +90,21 @@ def test_ai_categorise_with_nothing_to_do(client, container):
     assert r.status_code == 200 and r.json()["proposal"] is None
 
 
-# ---------------------------------------------------------------- copilot (rule-based path, no LLM), as in the screenshot
+# ---------------------------------------------------------------- copilot (scripted model), as in the screenshot
 def test_pasted_row_change_category_targets_that_transaction(client, container):
+    from conftest import FakeToolLLM, call, last_tool, say
     u = "dave01"
     jub = stored(container, u, "Jubilant Foodworks L", 415, date(2026, 12, 12))
     other_day = stored(container, u, "Jubilant Foodworks L", 415, date(2026, 12, 5))
-    msg = "12 Dec Jubilant Foodworks L -₹415 (Other) change the category to food"
-    r = client.post(f"{B}/copilot/chat", json={"message": msg}, headers=auth(u)).json()
-    assert r["intent"] == "recategorise", r["reply"]
+
+    def move(messages):
+        rows = last_tool(messages)["result"]["transactions"]
+        assert [t["id"] for t in rows] == [jub["id"]]  # the search narrowed it to that one day
+        return call("propose_recategorise_transactions", {"txn_ids": [rows[0]["id"]], "category": "Food"}, cid="c2")
+
+    container.llm = FakeToolLLM([call("search_transactions", {"text": "Jubilant", "start_date": "2026-12-12", "end_date": "2026-12-12"}), move,
+                                 say("I found that payment and prepared moving it to Food. Please approve.")])
+    r = client.post(f"{B}/copilot/chat", json={"message": "12 Dec Jubilant Foodworks L -₹415 (Other) change the category to food"}, headers=auth(u)).json()
     p = r["proposals"][0]
     assert p["type"] == "recategorise_txns" and p["payload"]["txn_ids"] == [jub["id"]] and p["payload"]["category"] == "Food"
     client.post(f"{B}/proposals/{p['id']}/approve", headers=auth(u))
@@ -106,14 +113,12 @@ def test_pasted_row_change_category_targets_that_transaction(client, container):
 
 
 def test_copilot_can_run_the_ai_layer(client, container):
+    from conftest import FakeToolLLM, call, say
     u = "erin01"
     stored(container, u, "Jubilant Foodworks L", 415, date(2026, 12, 12))
-    for msg in ("categorise my other transactions", "fix my categories"):
-        r = client.post(f"{B}/copilot/chat", json={"message": msg}, headers=auth(u)).json()
-        assert r["intent"] == "auto_categorise", msg
+    container.llm = FakeToolLLM([call("propose_ai_categorise", {}), say("I found a payment to recategorise. Please approve.")])
+    r = client.post(f"{B}/copilot/chat", json={"message": "categorise my other transactions"}, headers=auth(u)).json()
     assert r["proposals"] and r["proposals"][0]["type"] == "ai_recategorise" and r["results"]
-    r2 = client.post(f"{B}/copilot/chat", json={"message": "categorise swiggy as entertainment"}, headers=auth(u)).json()
-    assert r2["intent"] == "recategorise"
 
 
 # ---------------------------------------------------------------- issues seen on a real statement (815 rows)
