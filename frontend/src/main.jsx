@@ -12,6 +12,15 @@ import "@fontsource/instrument-serif";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./styles.css";
 
+// Spotlight effect: cards glow under the cursor (position passed to CSS as --mx / --my).
+document.addEventListener("pointermove", (e) => {
+  const card = e.target instanceof Element ? e.target.closest(".card, .coupon, .alert-row, .badge-card") : null;
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+  card.style.setProperty("--my", `${e.clientY - r.top}px`);
+});
+
 createRoot(document.getElementById("root")).render(
   <ThemeProvider>
     <PrivacyProvider>

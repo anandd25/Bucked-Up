@@ -12,7 +12,8 @@
   --amber: #96590b; --amber-bg: #faf0dc; --on-amber: #ffffff;
   --gold-grad: #fbf3e0; --shadow: rgba(18, 19, 22, .08);
   --focus: #0d5c3b;
-  --glow: transparent; --glow-line: var(--line-strong); --glow-soft: transparent; /* legacy names, no glow any more */
+  --glow: rgba(13, 92, 59, .09); --glow-line: rgba(13, 92, 59, .42); --glow-soft: rgba(13, 92, 59, .16);
+  --ambient-a: rgba(13, 92, 59, .12); --ambient-b: rgba(200, 75, 49, .08);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -24,6 +25,8 @@
   --amber: #f5b544; --amber-bg: rgba(245, 181, 68, .12); --on-amber: #1a1204;
   --gold-grad: #1c1810; --shadow: rgba(0, 0, 0, .5);
   --focus: #10b981;
+  --glow: rgba(16, 185, 129, .15); --glow-line: rgba(16, 185, 129, .6); --glow-soft: rgba(16, 185, 129, .26);
+  --ambient-a: rgba(16, 185, 129, .17); --ambient-b: rgba(34, 211, 238, .10);
 }
 :root {
   --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
@@ -331,6 +334,66 @@ h1.logo { margin: 0 0 14px; }
 .stack > :nth-child(4), .chart-grid > :nth-child(4) { animation-delay: .12s; }
 .stack > :nth-child(n+5) { animation-delay: .16s; }
 tbody tr { animation: fade .3s both; }
+
+/* ---------- Lighting effects ---------- */
+/* Ambient glow behind the whole page */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(900px circle at 8% -5%, var(--ambient-a), transparent 60%), radial-gradient(800px circle at 100% 105%, var(--ambient-b), transparent 60%); }
+
+/* Cursor spotlight and edge glow on cards (position comes from main.jsx as --mx / --my) */
+.card, .coupon, .alert-row, .badge-card { transition: border-color .25s, box-shadow .25s, background-color .25s; }
+.card:hover, .coupon:hover, .alert-row:hover, .badge-card.on:hover {
+  background-image: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), var(--glow), transparent 65%);
+  border-color: var(--glow-line); box-shadow: 0 0 26px var(--glow-soft);
+}
+.stat:hover { box-shadow: 0 0 22px var(--glow-soft); }
+details.disclose[open]:hover { background-image: none; }
+
+/* Glowing controls */
+.btn.primary, .send-btn, .slide-handle { box-shadow: 0 0 14px var(--glow-soft); transition: transform .2s var(--ease-spring), box-shadow .25s, filter .25s; }
+.btn.primary:hover:not(:disabled), .send-btn:hover:not(:disabled), .slide-handle:hover { box-shadow: 0 0 24px var(--glow-line); }
+.btn.ghost:hover, .chip:hover, .privacy-btn:hover { box-shadow: 0 0 14px var(--glow-soft); border-color: var(--glow-line); }
+.nav.active { box-shadow: 0 0 18px var(--glow-line); }
+.tab.active, .chip.active-chip, .step.current { box-shadow: 0 0 12px var(--glow-soft); }
+input:focus, select:focus { box-shadow: 0 0 0 3px var(--glow-soft), 0 0 14px var(--glow-soft); }
+.slide.is-done { box-shadow: 0 0 20px var(--glow-line); }
+
+/* Hairline of light under the navbar */
+.topnav::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--green), var(--ambient-b), transparent); background-size: 200% 100%; animation: sweep 6s linear infinite; opacity: .85; }
+@keyframes sweep { to { background-position: -200% 0; } }
+
+/* Floating copilot button: breathing glow */
+.copilot-fab { animation: breathe 3s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { box-shadow: 0 0 14px var(--glow-soft); } 50% { box-shadow: 0 0 34px var(--glow-line); } }
+
+/* Alert badge pulse */
+.badge.hot { animation: pulse-red 1.8s ease-in-out infinite; }
+@keyframes pulse-red { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 55%, transparent); } 50% { box-shadow: 0 0 10px 3px color-mix(in srgb, var(--red) 40%, transparent); } }
+
+/* Money bar, progress fills, trophy, coupons and the wordmark */
+.money-bar { box-shadow: 0 0 24px var(--glow-soft); }
+.money-seg { box-shadow: inset 0 0 12px rgba(255, 255, 255, .25); }
+.fill { box-shadow: 0 0 10px currentColor; color: var(--green); }
+.fill.warn { color: var(--amber); }
+.fill.over { color: var(--red); }
+.fill.alt { color: var(--accent); }
+.trophy { filter: drop-shadow(0 0 18px var(--amber)); }
+.coupon-offer { text-shadow: 0 0 14px var(--glow-soft); }
+.badge-card.on .badge-emoji { filter: drop-shadow(0 0 8px var(--amber)); }
+.level-icon { filter: drop-shadow(0 0 10px var(--amber)); }
+.toast, .celebrate-card { box-shadow: 0 0 22px var(--glow-soft); }
+.logo-up { box-shadow: 0 0 14px var(--glow-line); }
+
+/* Neon text for money in dark mode only */
+:root[data-theme="dark"] .pos, :root[data-theme="dark"] .money.tone-pos { text-shadow: 0 0 12px rgba(16, 185, 129, .45); }
+:root[data-theme="dark"] .neg, :root[data-theme="dark"] .money.tone-neg { text-shadow: 0 0 12px rgba(244, 63, 94, .4); }
+:root[data-theme="dark"] .brand { text-shadow: 0 0 18px var(--glow-line); }
+
+@media (prefers-reduced-motion: reduce) {
+  .topnav::after, .copilot-fab, .badge.hot { animation: none; }
+  .card, .coupon, .alert-row, .badge-card { transition: none; }
+}
 
 /* ---------- Mobile ---------- */
 @media (max-width: 800px) { .auth-wrap { grid-template-columns: 1fr; gap: 24px; } .logo-lg { font-size: 40px; } }
