@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../lib/icons.jsx";
 import { api } from "../lib/api.js";
 import { inr } from "../lib/finance.js";
+import SlideToConfirm from "./SlideToConfirm.jsx";
 
 // Agents that did real work for an answer (the orchestrator and plain conversation are left out).
 const SKIP_AGENTS = new Set(["orchestrator", "conversation", "guardrail"]);
@@ -149,8 +150,8 @@ export default function Copilot({ refreshAll }) {
               <div key={p.id} className="approve">
                 <b>Approval needed:</b> {asText(p.reason, p.type)}
                 <div className="row">
-                  <button className="btn primary" disabled={busy} onClick={() => decide(i, p, true)}>Approve</button>
-                  <button className="btn ghost" disabled={busy} onClick={() => decide(i, p, false)}>Reject</button>
+                  <SlideToConfirm label="Slide to approve" doneLabel="Applying…" busy={busy} onConfirm={() => decide(i, p, true)} />
+                  <button className="btn ghost sm" disabled={busy} onClick={() => decide(i, p, false)}>Reject</button>
                 </div>
               </div>
             ))}

@@ -4,6 +4,7 @@ import { useTheme } from "../lib/theme.jsx";
 import { buildSegments, typicalMonth } from "../lib/planner.js";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { budgetProjection, inr } from "../lib/finance.js";
+import Money from "./Money.jsx";
 
 const STATUS = {
   on_track: { label: "On track", cls: "green" },
@@ -28,9 +29,9 @@ export default function Budgets({ txns, budgets, profile, setPage }) {
   return (
     <div className="stack">
       <div className="grid4">
-        <div className="card stat"><span className="muted">Planned budget (month)</span><b>{inr(planned)}</b></div>
-        <div className="card stat"><span className="muted">Spent so far</span><b className="neg">{inr(spent)}</b><span className="muted small">{planned ? Math.round((spent / planned) * 100) : 0}% of plan</span></div>
-        <div className="card stat"><span className="muted">Projected month-end</span><b className={projected > planned ? "neg" : "pos"}>{inr(projected)}</b><span className="muted small">at the current pace</span></div>
+        <div className="card stat"><span className="muted">Planned budget (month)</span><b><Money value={planned} /></b></div>
+        <div className="card stat"><span className="muted">Spent so far</span><b><Money value={spent} tone="neg" /></b><span className="muted small">{planned ? Math.round((spent / planned) * 100) : 0}% of plan</span></div>
+        <div className="card stat"><span className="muted">Projected month-end</span><b><Money value={projected} tone={projected > planned ? "neg" : "pos"} /></b><span className="muted small">at the current pace</span></div>
         <div className="card stat"><span className="muted">Days left</span><b>{left}</b><span className="muted small">day {elapsed} of {dim}</span></div>
       </div>
 
@@ -84,19 +85,19 @@ export default function Budgets({ txns, budgets, profile, setPage }) {
         <div className="row between"><h3>By category</h3><button className="btn ghost" onClick={() => setPage("profile")}>Edit budget limits</button></div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Category</th><th>Planned</th><th>Spent</th><th>Used</th><th>Per day so far</th><th>Projected</th><th>Status</th></tr></thead>
+            <thead><tr><th>Category</th><th className="hide-sm">Planned</th><th>Spent</th><th>Used</th><th className="hide-sm">Per day so far</th><th className="hide-sm">Projected</th><th>Status</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.category}>
                   <td>{r.category}</td>
-                  <td>{inr(r.planned)}</td>
-                  <td>{inr(r.spent)}</td>
+                  <td className="hide-sm"><Money value={r.planned} /></td>
+                  <td><Money value={r.spent} /></td>
                   <td style={{ minWidth: 140 }}>
                     <div className="bar"><div className={r.pct >= 100 ? "fill over" : r.pct >= 80 ? "fill warn" : "fill"} style={{ width: `${Math.min(100, r.pct)}%` }} /></div>
                     <span className="muted small">{Math.round(r.pct)}%</span>
                   </td>
-                  <td>{inr(r.dailyRate)}</td>
-                  <td className={r.projected > r.planned ? "neg" : ""}>{inr(r.projected)}</td>
+                  <td className="hide-sm"><Money value={r.dailyRate} /></td>
+                  <td className="hide-sm"><Money value={r.projected} tone={r.projected > r.planned ? "neg" : undefined} /></td>
                   <td><span className={`pill ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span></td>
                 </tr>
               ))}

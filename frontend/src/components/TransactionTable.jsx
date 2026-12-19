@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from "react";
-import { CATEGORIES, inr } from "../lib/finance.js";
+import { CATEGORIES } from "../lib/finance.js";
 import { Icon } from "../lib/icons.jsx";
 import { api } from "../lib/api.js";
+import Money from "./Money.jsx";
+import SlideToConfirm from "./SlideToConfirm.jsx";
 
 /** AI layer for rows the categoriser wasn't sure about: shows its suggestions and applies them only after approval. */
 function AiCategorise({ txns, refreshTxns }) {
@@ -57,17 +59,17 @@ function AiCategorise({ txns, refreshTxns }) {
                     <td className="muted">{(g.from || []).join(", ")}</td>
                     <td><b>{g.to}</b> {g.sure ? <span className="pill green">confident</span> : <span className="pill amber">best guess</span>}</td>
                     <td>{g.count}</td>
-                    <td>{inr(g.total)}</td>
+                    <td><Money value={g.total} fixed /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="row">
-            <button className="btn primary" disabled={state.status === "applying"} onClick={() => decide(true)}>Approve all</button>
+            <SlideToConfirm label="Slide to approve all" doneLabel="Applying…" busy={state.status === "applying"} onConfirm={() => decide(true)} />
             <button className="btn ghost" disabled={state.status === "applying"} onClick={() => decide(false)}>Discard</button>
-            <span className="muted small">You can still change any single row afterwards.</span>
           </div>
+          <span className="muted small">Nothing changes until you slide. You can still change any single row afterwards.</span>
         </>
       )}
     </div>
@@ -126,7 +128,7 @@ export default function TransactionTable({ txns, setTxns, learnCategory, rules, 
           <span className="muted">{rows.length} results</span>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="txn-table">
             <thead>
               <tr>{head("date", "Date")}{head("merchant", "Merchant")}{head("category", "Category")}{head("amount", "Amount")}</tr>
             </thead>
@@ -157,7 +159,7 @@ export default function TransactionTable({ txns, setTxns, learnCategory, rules, 
                       </span>
                     )}
                   </td>
-                  <td className={t.type === "debit" ? "neg" : "pos"}>{t.type === "debit" ? "-" : "+"}{inr(t.amount)}</td>
+                  <td className="txn-amt"><Money value={t.amount} sign={t.type === "debit" ? "-" : "+"} tone={t.type === "debit" ? "neg" : "pos"} fixed /></td>
                 </tr>
               ))}
               {!view.length && <tr><td colSpan="4" className="muted">No transactions match.</td></tr>}

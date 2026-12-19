@@ -2,23 +2,36 @@ import React, { useMemo } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { inr, monthKey } from "../lib/finance.js";
+import Money from "./Money.jsx";
+import { monthKey } from "../lib/finance.js";
 import { useTheme } from "../lib/theme.jsx";
 
-// Category colours avoid red and green, which are reserved for debit/loss and credit/profit.
-const COLORS = ["#6366f1", "#f59e0b", "#06b6d4", "#a855f7", "#f97316", "#ec4899", "#64748b", "#0ea5e9"];
+/** Floating tooltip: tabular amounts with a coloured swatch per series. */
+function ChartTip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  const title = label ?? payload[0]?.payload?.name;
+  return (
+    <div className="chart-tip">
+      {title ? <div className="chart-tip-title">{title}</div> : null}
+      {payload.map((p, i) => (
+        <div key={i} className="chart-tip-row">
+          <i style={{ background: p.color || p.payload?.fill || p.fill }} />
+          <span>{p.name}</span>
+          <Money value={p.value} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
-/** `txns` must already be filtered to the selected date range. */
+const ANIM = { animationDuration: 700, animationEasing: "ease-out" };
+
+/** `txns` must already be filtered to the selected date range. The two main charts show first; the rest are tucked away. */
 export default function Charts({ txns }) {
   const { chart: c } = useTheme();
-  const tip = {
-    contentStyle: { background: c.tipBg, border: `1px solid ${c.tipBorder}`, borderRadius: 8, color: c.text },
-    itemStyle: { color: c.text },
-    labelStyle: { color: c.text },
-    formatter: (v) => inr(v),
-  };
-  const axis = { stroke: c.axis, fontSize: 12 };
-  const legend = { wrapperStyle: { color: c.text } };
+  const axis = { stroke: c.axis, fontSize: 12, tickLine: false, axisLine: { stroke: c.grid } };
+  const legend = { wrapperStyle: { color: c.text, fontSize: 12 } };
+  const tip = <ChartTip />;
 
   const data = useMemo(() => {
     const active = txns.filter((t) => t.status !== "duplicate");
@@ -42,73 +55,88 @@ export default function Charts({ txns }) {
     return { byCat, monthly, daily };
   }, [txns]);
 
+  const cats = data.byCat.map((d, i) => ({ ...d, fill: c.cats[i % c.cats.length] }));
   const empty = <p className="muted">No spending in this date range.</p>;
 
-  return (
-    <div className="chart-grid">
-      <div className="card">
-        <h3>SPEND BY CATEGORY</h3>
-        {data.byCat.length ? (
-          <ResponsiveContainer width="100%" height={260}>
-            <PieChart>
-              <Pie data={data.byCat} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={2} stroke={c.tipBg}>
-                {data.byCat.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-              </Pie>
-              <Tooltip {...tip} />
-              <Legend {...legend} />
-            </PieChart>
-          </ResponsiveContainer>
-        ) : empty}
-      </div>
-
-      <div className="card">
-        <h3>Spend by category (bar)</h3>
-        {data.byCat.length ? (
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={data.byCat}>
-              <CartesianGrid stroke={c.grid} strokeDasharray="3 3" />
-              <XAxis dataKey="name" {...axis} />
-              <YAxis {...axis} />
-              <Tooltip {...tip} cursor={{ fill: c.cursor }} />
-              <Bar dataKey="value" name="Spent" radius={[4, 4, 0, 0]}>
-                {data.byCat.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        ) : empty}
-      </div>
-
-      <div className="card">
-        <h3>DEBIT VS CREDIT</h3>
-        {data.monthly.length ? (
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={data.monthly}>
-              <CartesianGrid stroke={c.grid} strokeDasharray="3 3" />
-              <XAxis dataKey="month" {...axis} />
-              <YAxis {...axis} />
-              <Tooltip {...tip} cursor={{ fill: c.cursor }} />
-              <Legend {...legend} />
-              <Bar dataKey="Debit" fill={c.red} radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Credit" fill={c.green} radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        ) : empty}
-      </div>
-
-      <div className="card">
-        <h3>Daily spend</h3>
-        {data.daily.length ? (
-          <ResponsiveContainer width="100%" height={260}>
-            <LineChart data={data.daily}>
-              <CartesianGrid stroke={c.grid} strokeDasharray="3 3" />
-              <XAxis dataKey="date" {...axis} />
-              <YAxis {...axis} />
-              <Tooltip {...tip} />
-              <Line type="monotone" dataKey="Spend" stroke={c.red} strokeWidth={2} dot={{ r: 3 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        ) : empty}
-      </div>
+  const donut = (
+    <div className="card">
+      <h3>Spend by category</h3>
+      {cats.length ? (
+        <ResponsiveContainer width="100%" height={260}>
+          <PieChart>
+            <Pie data={cats} dataKey="value" nameKey="name" innerRadius={62} outerRadius={98} paddingAngle={2} stroke={c.tipBg} {...ANIM}>
+              {cats.map((d) => <Cell key={d.name} fill={d.fill} />)}
+            </Pie>
+            <Tooltip content={tip} />
+            <Legend {...legend} />
+          </PieChart>
+        </ResponsiveContainer>
+      ) : empty}
     </div>
+  );
+
+  const inOut = (
+    <div className="card">
+      <h3>Money in vs out</h3>
+      {data.monthly.length ? (
+        <ResponsiveContainer width="100%" height={260}>
+          <BarChart data={data.monthly} barGap={4}>
+            <CartesianGrid stroke={c.grid} vertical={false} />
+            <XAxis dataKey="month" {...axis} />
+            <YAxis {...axis} width={48} />
+            <Tooltip content={tip} cursor={{ fill: c.cursor }} />
+            <Legend {...legend} />
+            <Bar dataKey="Debit" fill={c.red} radius={[6, 6, 0, 0]} {...ANIM} />
+            <Bar dataKey="Credit" fill={c.green} radius={[6, 6, 0, 0]} {...ANIM} />
+          </BarChart>
+        </ResponsiveContainer>
+      ) : empty}
+    </div>
+  );
+
+  return (
+    <>
+      <div className="chart-grid">
+        {donut}
+        {inOut}
+      </div>
+      <details className="card disclose">
+        <summary>More charts <span className="muted small">Category bars and daily spend</span></summary>
+        <div className="disclose-body">
+          <div className="chart-grid">
+            <div>
+              <h3>Category bars</h3>
+              {cats.length ? (
+                <ResponsiveContainer width="100%" height={240}>
+                  <BarChart data={cats}>
+                    <CartesianGrid stroke={c.grid} vertical={false} />
+                    <XAxis dataKey="name" {...axis} />
+                    <YAxis {...axis} width={48} />
+                    <Tooltip content={tip} cursor={{ fill: c.cursor }} />
+                    <Bar dataKey="value" name="Spent" radius={[6, 6, 0, 0]} {...ANIM}>
+                      {cats.map((d) => <Cell key={d.name} fill={d.fill} />)}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : empty}
+            </div>
+            <div>
+              <h3>Daily spend</h3>
+              {data.daily.length ? (
+                <ResponsiveContainer width="100%" height={240}>
+                  <LineChart data={data.daily}>
+                    <CartesianGrid stroke={c.grid} vertical={false} />
+                    <XAxis dataKey="date" {...axis} />
+                    <YAxis {...axis} width={48} />
+                    <Tooltip content={tip} cursor={{ stroke: c.axis, strokeWidth: 1, strokeDasharray: "4 4" }} />
+                    <Line type="monotone" dataKey="Spend" stroke={c.red} strokeWidth={2} dot={false} activeDot={{ r: 5, stroke: c.tipBg, strokeWidth: 2 }} {...ANIM} />
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : empty}
+            </div>
+          </div>
+        </div>
+      </details>
+    </>
   );
 }

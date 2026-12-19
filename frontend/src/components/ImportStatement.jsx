@@ -1,6 +1,8 @@
 import React, { useRef, useState } from "react";
-import { CATEGORIES, inr } from "../lib/finance.js";
+import { CATEGORIES } from "../lib/finance.js";
 import { api, toStagedRow } from "../lib/api.js";
+import Money from "./Money.jsx";
+import SlideToConfirm from "./SlideToConfirm.jsx";
 
 const STEPS = ["Observe", "Analyse", "Plan", "Execute", "Verify", "Update"];
 const SHOWN = 300; // the server stages every row but only sends the first 300 for review
@@ -130,8 +132,8 @@ export default function ImportStatement({ imports, setPage, setRules, setCorrect
             <>
               <div className="grid4">
                 <div className="card stat"><span className="muted">Rows read</span><b>{draft.insights.total}</b></div>
-                <div className="card stat"><span className="muted">Debit</span><b className="neg">{inr(draft.insights.debit)}</b></div>
-                <div className="card stat"><span className="muted">Credit</span><b className="pos">{inr(draft.insights.credit)}</b></div>
+                <div className="card stat"><span className="muted">Debit</span><b><Money value={draft.insights.debit} tone="neg" /></b></div>
+                <div className="card stat"><span className="muted">Credit</span><b><Money value={draft.insights.credit} tone="pos" /></b></div>
                 <div className="card stat"><span className="muted">Duplicates</span><b>{draft.insights.duplicates}</b></div>
               </div>
               <p className="muted small">
@@ -148,7 +150,7 @@ export default function ImportStatement({ imports, setPage, setRules, setCorrect
                         <tr key={r.id} className={r.status === "duplicate" || skipped ? "dim" : ""}>
                           <td>{r.date}</td>
                           <td>{r.merchant}</td>
-                          <td className={r.type === "debit" ? "neg" : "pos"}>{r.type === "debit" ? "-" : "+"}{inr(r.amount)}</td>
+                          <td><Money value={r.amount} sign={r.type === "debit" ? "-" : "+"} tone={r.type === "debit" ? "neg" : "pos"} fixed /></td>
                           <td>
                             <select value={r.category} onChange={(e) => setCat(r.id, e.target.value)}>
                               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
@@ -168,7 +170,7 @@ export default function ImportStatement({ imports, setPage, setRules, setCorrect
                 </table>
               </div>
               <div className="row">
-                <button className="btn primary" disabled={busy} onClick={commit}>{busy ? "Saving…" : "Approve & save to database"}</button>
+                <SlideToConfirm label="Slide to approve & save" doneLabel="Saving…" busy={busy} onConfirm={commit} />
                 <button className="btn ghost" disabled={busy} onClick={discard}>Discard</button>
               </div>
             </>

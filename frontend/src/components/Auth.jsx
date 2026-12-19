@@ -41,7 +41,7 @@ export default function Auth({ onSignIn, onSignUp, devMode }) {
       <ThemeToggle fixed />
       <div className="auth-hero">
         <h1 className="logo logo-lg" aria-label="Bucked Up">BUCKED<span className="logo-up">UP</span></h1>
-        <p>Your AI money copilot.</p>
+        <p className="auth-tag">Your AI money copilot.</p>
         <ul>
           <li>Nothing changes without your approval</li>
           <li>We never ask for banking credentials</li>

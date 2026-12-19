@@ -16,6 +16,7 @@ import { BADGES, earnedIds, levelFor } from "./lib/rewards.js";
 import Coupons from "./components/Coupons.jsx";
 import { Icon } from "./lib/icons.jsx";
 import { ThemeToggle } from "./lib/theme.jsx";
+import { PrivacyToggle } from "./lib/privacy.jsx";
 import { addDaysISO, getRemind, todayISO } from "./lib/finance.js";
 import { BADGE_COUPONS, COUPON_VALID_DAYS, makeCode } from "./lib/coupons.js";
 import { emptyProfile } from "./data/mock.js";
@@ -44,6 +45,18 @@ const NAV = [
   { id: "subs", label: "Bills", icon: "calendar" },
   { id: "profile", label: "Profile", icon: "user" },
 ];
+
+const PAGE_TITLES = {
+  summary: ["Summary", "Where your money went."],
+  alerts: ["Alerts", "Things worth a second look."],
+  import: ["Import", "Bring in a bank or UPI statement."],
+  table: ["Transactions", "Every payment, in one place."],
+  budgets: ["Budgets", "Limits and pace for this month."],
+  goals: ["Goals", "Plan what you're saving for."],
+  coupons: ["Coupons", "Rewards you've earned."],
+  subs: ["Bills", "Subscriptions and reminders."],
+  profile: ["Profile", "Your details and limits."],
+};
 
 const resolve = (next, current) => (typeof next === "function" ? next(current) : next);
 
@@ -275,11 +288,18 @@ function Main({ session, onLogout }) {
         </nav>
         <div className="nav-right">
           <button className="chip" onClick={() => setPage("goals")} title="Rewards"><Icon name={level.icon} size={14} /> {level.name}</button>
+          <PrivacyToggle />
           <ThemeToggle />
           <button className="btn ghost" onClick={() => { setPage("summary"); setCopilotOpen(false); onLogout(); }} title={session.email}>Log out</button>
         </div>
       </header>
       <main className="main">
+        <header className="page-head" key={page}>
+          <div>
+            <h1 className="page-title">{PAGE_TITLES[page][0]}</h1>
+            <p className="page-sub">{PAGE_TITLES[page][1]}</p>
+          </div>
+        </header>
         {page === "summary" && <Summary {...ctx} />}
         {page === "alerts" && <Alerts {...ctx} />}
         {page === "import" && <ImportStatement {...ctx} />}
